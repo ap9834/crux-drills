@@ -3031,8 +3031,8 @@ const tour = {
         + kb(" Shortcut: H.") },
     { id: "crux-ratings", when: () => app.ownRating && app.ownRating.size > 0, target: "#btnSettings", title: "Each crux rated on its own",
       text: () => "A crux is often a later move of its puzzle, or a side line, so its puzzle's rating doesn't fit it. Now each one has its own: "
-        + "when it's the start of its puzzle, lichess's rating; otherwise an estimate from how often <b>Maia</b>, an AI that plays like people, "
-        + "finds its moves at each rating, put on lichess's scale. "
+        + "when it's the start of its puzzle, lichess's rating; otherwise its puzzle's rating, moved up or down by how <b>Maia</b>, an AI that plays like people, "
+        + "finds it compared with puzzle starts of that rating. "
         + "The rating slider and History use it; a puzzle's details show both." },
     { id: "main-line", when: () => app.sideLine && app.sideLine.size > 0, target: "#btnSettings", title: "Main line only",
       text: () => "Some cruxes come from side lines: Maia, an AI that plays like people, defends differently from the lichess puzzle, "
