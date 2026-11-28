@@ -138,6 +138,7 @@ button, select, input { font: inherit; color: inherit; }
 .lineblock { font-family: var(--font-mono); font-size: 14px; line-height: 1.9; }
 .lineblock .tag { font: 600 12px/1 var(--font-body); text-transform: uppercase; letter-spacing: .06em; margin-right: 6px; }
 .lineblock .tag.sol { color: var(--good); } .lineblock .tag.tempt { color: var(--bad); }
+.lineblock .drawnote { color: var(--muted); font-size: 0.92em; }
 .lineblock .endmark { font: 600 11px/1 var(--font-body); text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
                       border: 1px solid currentColor; border-radius: 4px; padding: 2px 4px; margin-right: 4px; }
 .mv { cursor: pointer; padding: 1px 4px; border-radius: 3px; white-space: nowrap; }
@@ -202,7 +203,7 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
 .progdetail .row { justify-content: flex-start; margin-top: 8px; }
 .hint { color: var(--muted); font-size: 13px; }
 .tile.out { opacity: .3; }
-/* Puzzle rating: a slider with two handles (two range inputs on one track). */
+/* Rating: a slider with two handles (two range inputs on one track). */
 #rowRating { flex-wrap: wrap; row-gap: 6px; }
 #rowRating > label { flex: 1 1 auto; }
 .rval { color: var(--accent, #3b8cff); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -228,6 +229,29 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
 .dlbar { flex: 1 1 120px; height: 6px; border-radius: 3px; background: rgba(127,127,127,.25); overflow: hidden; min-width: 80px; }
 .dlbar span { display: block; height: 100%; background: var(--accent, #3b8cff); }
 /* Progress fits the screen: the title and close button stay put, the tiles scroll inside. */
+#dlgHistory { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: hidden; }
+#dlgHistory[open] { display: flex; flex-direction: column; }
+#dlgHistory .dlghead { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 16px 0 22px; }
+#dlgHistory .dlghead h2 { margin: 0; font: 700 24px/1 var(--font-display); text-transform: uppercase; }
+#dlgHistory .xbtn { padding: 6px; }
+#dlgHistory .dlg { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-top: 10px; }
+.hist { display: flex; flex-direction: column; }
+.hday { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin: 12px 0 4px; }
+.hday:first-child { margin-top: 0; }
+.hrow { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 14px; align-items: center; padding: 8px 0;
+        border-top: 1px solid rgba(127,127,127,.18); }
+.htime { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 4.6em; }
+/* Not quite wide enough for every label in the header: History and Tour show their icons only. */
+@media (max-width: 1320px) { #btnHistory .lbl, #btnTour .lbl { display: none; } }
+.hmain { min-width: 0; }
+.hres { font-weight: 700; }
+.hres.ok { color: var(--good, #57ab5a); } .hres.bad { color: var(--bad, #e5534b); }
+.hsub { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hsrs { font-size: 13px; }
+.htime2 { display: none; }
+@media (max-width: 640px) { .htime2 { display: inline; } }
+.hsrs .arrow { color: var(--muted); }
+.hrow .btn { padding: 5px 10px; font-size: 13px; }
 #dlgProgress { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: hidden; }
 #dlgProgress[open] { display: flex; flex-direction: column; }
 #dlgProgress .dlghead { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 16px 0 22px; }
@@ -282,7 +306,12 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
   .top .btn.ib { padding: 7px; }
   .top .lbl { display: none; }
   .notice { margin: 8px 8px 0; font-size: 13px; padding: 6px 10px; }
-  #dlgProgress { width: calc(100vw - 16px); max-width: none; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+  #dlgProgress, #dlgHistory { width: calc(100vw - 16px); max-width: none; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+  #dlgHistory .dlghead { padding: 12px 10px 0 14px; }
+  #dlgHistory .dlghead h2 { font-size: 21px; }
+  #dlgHistory .dlg { padding: 8px 14px 14px; }
+  .hrow { grid-template-columns: 1fr auto; gap: 2px 10px; }
+  .htime { display: none; }                      /* phones: the time goes in the line under the result */
   #dlgProgress .dlghead { padding: 12px 10px 0 14px; }
   #dlgProgress .dlghead h2 { font-size: 21px; }
   #dlgProgress .dlg { padding: 10px 14px 14px; gap: 10px; }
@@ -312,6 +341,7 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
   <span class="savestate" id="saveState"></span>
   <button class="btn ib" id="btnSave" type="button" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></g></svg><span class="lbl" id="lblSave">Save progress</span></button>
   <button class="btn ib" id="btnInstall" type="button" title="Install app" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></g></svg><span class="lbl">Install app</span></button>
+  <button class="btn ib" id="btnHistory" type="button" title="History (H)" aria-label="History"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4v4.5H8"/><path d="M12 7.5V12l3 2"/></g></svg><span class="lbl">History</span></button>
   <button class="btn ib" id="btnProgress" type="button" title="Progress (P)" aria-label="Progress"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></g></svg><span class="lbl">Progress</span></button>
   <button class="btn ib" id="btnSettings" type="button" title="Settings (S)" aria-label="Settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></g></svg><span class="lbl">Settings</span></button>
   <button class="btn ib" id="btnTour" type="button" title="Tour" aria-label="Tour"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.3 2.4c-.55.22-.9.75-.9 1.35v.55"/><path d="M12 17h.01" stroke-width="2.6"/></g></svg><span class="lbl">Tour</span></button>
@@ -377,13 +407,16 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
     <div class="opt"><label for="optMode">How you solve<small>Flashcards: solve it in your head, show the answer, then say if you had it.</small></label>
       <select id="optMode"><option value="play">Play the moves</option><option value="cards">Flashcards</option></select></div>
     <div class="opt" id="rowAuto"><label for="optAuto">Next puzzle automatically<small>After a solve, the next puzzle starts on its own.</small></label><input class="switch" type="checkbox" id="optAuto"></div>
-    <div class="opt" id="rowRating"><label>Puzzle rating<small id="ratingInfo"></small></label><b class="rval" id="ratingVal"></b>
+    <div class="opt" id="rowRating"><label>Rating<small id="ratingInfo"></small></label><b class="rval" id="ratingVal"></b>
       <div class="dual" id="ratingSlider">
         <div class="dtrack"><div class="dfill" id="ratingFill"></div></div>
-        <input type="range" id="optRatingLo" min="400" max="3300" step="100" aria-label="Lowest puzzle rating">
-        <input type="range" id="optRatingHi" min="400" max="3300" step="100" aria-label="Highest puzzle rating">
+        <input type="range" id="optRatingLo" min="400" max="3300" step="100" aria-label="Lowest rating">
+        <input type="range" id="optRatingHi" min="400" max="3300" step="100" aria-label="Highest rating">
       </div>
       <div class="dticks"><span style="--f:0">400</span><span style="--f:.2759">1200</span><span style="--f:.5517">2000</span><span style="--f:.8276">2800</span><span style="--f:1">3300+</span></div></div>
+    <div class="opt" id="rowMainLine"><label for="optMainLine">Main line only<small>Only puzzles on the lichess puzzle's own line, not side lines where the opponent defends differently.</small></label><input class="switch" type="checkbox" id="optMainLine"></div>
+    <div class="opt"><label for="optHistMax">History keeps<small>The last puzzles you did, with how each one went.</small></label>
+      <select id="optHistMax"></select></div>
     <div class="opt"><label for="optNew">New groups per day</label><input type="number" id="optNew" min="0" max="200" step="1"></div>
     <div class="opt"><label for="optRevMax">Reviews per day<small>0 = no limit.</small></label><input type="number" id="optRevMax" min="0" max="9999" step="1"></div>
     <div class="opt"><label for="optLearnN">Solves to learn a missed group<small>Solve a new group's first puzzle and it's learned at once.</small></label><input type="number" id="optLearnN" min="1" max="6" step="1"></div>
@@ -400,6 +433,14 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
   </form>
 </dialog>
 
+<dialog id="dlgHistory" class="wide">
+  <div class="dlghead"><h2>History</h2>
+    <button class="btn ib xbtn" type="button" id="btnHistClose" title="Close (Esc)" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+  <div class="dlg">
+    <p class="hint" id="histInfo"></p>
+    <div class="hist" id="histList"></div>
+  </div>
+</dialog>
 <dialog id="dlgProgress" class="wide">
   <div class="dlghead"><h2>Your progress</h2>
     <button class="btn ib xbtn" type="button" id="btnProgClose" title="Close (Esc)" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
@@ -459,7 +500,7 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
 
 <script>
 "use strict";
-const SAMPLE_DECK = {"name":"Example deck","example":true,"groups":[{"sig":"kM7tG#0","members":["kM7tG#0","6yrR3#0","u9xvm#0","NUtU9#0"],"primers":["kM7tG#0","6yrR3#0"]},{"sig":"990jb#0","members":["990jb#0","heKt4#0","qg8ZK#0","26c9k#0"],"primers":["990jb#0","heKt4#0"]}],"cruxes":[{"id":"kM7tG#0","pz":"kM7tG","r":1371,"th":["clearance","long","mate","mateIn3","middlegame","sacrifice"],"s":"b","fen":"4r2k/2p2R1p/3b2p1/8/Q7/1pPBq3/1P5P/1K1R4 b - - 0 30","lm":"","ctx":"","t":{"u":["e3d3","d1d3","e8e1","d3d1","e1d1"],"l":["30...Qxd3+","31. Rxd3","31...Re1+","32. Rd1","32...Rxd1#"],"p":4},"m":[{"u":["d6h2"],"l":["30...Bxh2"]}],"pf":"4r2k/2p2p1p/3b2p1/8/Q7/1pPBq3/1P5P/1K1R1R2 w - - 0 30"},{"id":"6yrR3#0","pz":"6yrR3","r":1091,"th":["clearance","endgame","fork","long","mate","mateIn3","sacrifice"],"s":"b","fen":"6k1/1p1q3p/p5pQ/2p5/2PnR3/1P6/P4PPP/6K1 b - - 0 35","lm":"","ctx":"","t":{"u":["d4e2","e4e2","d7d1","e2e1","d1e1"],"l":["35...Ne2+","36. Rxe2","36...Qd1+","37. Re1","37...Qxe1#"],"p":4},"m":[{"u":["d4f5"],"l":["35...Nf5"]}],"pf":"6k1/1p1q3p/p5pQ/2p5/2Pnp3/1P2R3/P4PPP/6K1 w - - 4 35"},{"id":"u9xvm#0","pz":"u9xvm","r":1211,"th":["attraction","exposedKing","long","mate","mateIn3","middlegame","pillsburysMate","sacrifice"],"s":"b","fen":"r6r/p1n1k3/2p5/1p6/4NnP1/4bB2/PP5B/R4R1K b - - 1 31","lm":"","ctx":"","t":{"u":["h8h2","h1h2","a8h8","h2g3","h8h3"],"l":["31...Rxh2+","32. Kxh2","32...Rh8+","33. Kg3","33...Rh3#"],"p":4},"m":[{"u":["c7d5"],"l":["31...Ncd5"]}],"pf":"r6r/p1n1k3/2p5/1p6/4NnP1/4b3/PP2B2B/R4R1K w - - 0 31"},{"id":"NUtU9#0","pz":"NUtU9","r":1413,"th":["discoveredAttack","kingsideAttack","mate","mateIn2","middlegame","short"],"s":"w","fen":"4brk1/1p3p1p/4pp2/1Pp5/2q1P3/r3PR2/5QPP/5R1K w - - 0 31","lm":"","ctx":"","t":{"u":["f3g3","g8h8","f2f6"],"l":["31. Rg3+","31...Kh8","32. Qxf6#"],"p":2},"m":[{"u":["f2g3"],"l":["31. Qg3+"]}],"pf":"4brk1/1p3ppp/4pN2/1Pp5/2q1P3/r3PR2/5QPP/5R1K b - - 1 30"},{"id":"990jb#0","pz":"990jb","r":2259,"th":["crushing","endgame","master","queenEndgame","skewer","veryLong"],"s":"w","fen":"5Q2/8/5pq1/6kp/6p1/5PPP/6K1/8 w - - 2 55","lm":"","ctx":"","t":{"u":["f3f4","g5f5","f8c8","f5e4","c8c2","e4d5","c2g6"],"l":["55. f4+","55...Kf5","56. Qc8+","56...Ke4","57. Qc2+","57...Kd5","58. Qxg6"],"p":6},"m":[{"u":["h3h4"],"l":["55. h4+"]}],"pf":"5Q2/8/5pqk/7p/6p1/5PPP/6K1/8 b - - 1 54"},{"id":"heKt4#0","pz":"heKt4","r":892,"th":["crushing","discoveredAttack","kingsideAttack","master","middlegame","short"],"s":"b","fen":"r4rk1/p4ppp/4b3/3qp3/1P1b4/P2Q1B2/3B1PPP/2R2RK1 b - - 1 18","lm":"","ctx":"","t":{"u":["d4f2","f1f2","d5d3","f3a8","f8a8","c1e1","d3a3","e1e5","a3a1"],"l":["18...Bxf2+","19. Rxf2","19...Qxd3","20. Bxa8","20...Rxa8","21. Re1","21...Qxa3","22. Rxe5","22...Qa1+"],"p":2},"m":[{"u":["e5e4","f3e4","d5e5","e4a8","f8a8","d2c3","d4c3"],"l":["18...e4","19. Bxe4","19...Qe5","20. Bxa8","20...Rxa8","21. Bc3","21...Bxc3"]}],"pf":"r4rk1/p4ppp/4b3/3qp3/1P1b4/P2Q4/3BBPPP/2R2RK1 w - - 0 18"},{"id":"qg8ZK#0","pz":"qg8ZK","r":947,"th":["crushing","deflection","opening","short"],"s":"w","fen":"r2qkb1r/4pppp/p1pp4/3nP3/Q2P4/4Bb2/PP3PPP/RN3RK1 w kq - 0 13","lm":"","ctx":"","t":{"u":["a4c6","d8d7","c6a8","d7d8","a8a6"],"l":["13. Qxc6+","13...Qd7","14. Qxa8+","14...Qd8","15. Qxa6"],"p":4},"m":[{"u":["g2f3","d8d7"],"l":["13. gxf3","13...Qd7"]}],"pf":"r2qkb1r/4pppp/p1pp4/3nP3/Q2P2b1/4BN2/PP3PPP/RN3RK1 b kq - 5 12"},{"id":"26c9k#0","pz":"26c9k","r":1830,"th":["advantage","attraction","kingsideAttack","middlegame","sacrifice","veryLong"],"s":"b","fen":"r3r1k1/p5p1/1p1bNnp1/8/2Pq4/P7/4QPPP/R3RBK1 b - - 0 23","lm":"","ctx":"","t":{"u":["d6h2","g1h2","d4h4","h2g1","f6g4","e2g4","h4g4","e6c7","e8e1"],"l":["23...Bxh2+","24. Kxh2","24...Qh4+","25. Kg1","25...Ng4","26. Qxg4","26...Qxg4","27. Nc7","27...Rxe1"],"p":6},"m":[{"u":["d4h4","g2g3","h4h5","e2b2","d6c5","f1g2","a8c8","g2d5"],"l":["23...Qh4","24. g3","24...Qh5","25. Qb2","25...Bc5","26. Bg2","26...Rac8","27. Bd5"]}],"pf":"r3r1k1/p5p1/1p1bpnp1/6N1/2Pq4/P7/4QPPP/R3RBK1 w - - 2 23"}]};
+const SAMPLE_DECK = {"name": "Example deck", "example": true, "groups": [{"sig": "kM7tG#0", "members": ["kM7tG#0", "6yrR3#0", "u9xvm#0", "NUtU9#0"], "primers": ["kM7tG#0", "6yrR3#0"]}, {"sig": "990jb#0", "members": ["990jb#0", "heKt4#0", "qg8ZK#0", "26c9k#0"], "primers": ["990jb#0", "heKt4#0"]}], "cruxes": [{"id": "kM7tG#0", "pz": "kM7tG", "r": 1371, "th": ["clearance", "long", "mate", "mateIn3", "middlegame", "sacrifice"], "s": "b", "fen": "4r2k/2p2R1p/3b2p1/8/Q7/1pPBq3/1P5P/1K1R4 b - - 0 30", "lm": "", "ctx": "", "t": {"u": ["e3d3", "d1d3", "e8e1", "d3d1", "e1d1"], "l": ["30...Qxd3+", "31. Rxd3", "31...Re1+", "32. Rd1", "32...Rxd1#"], "p": 4}, "m": [{"u": ["d6h2"], "l": ["30...Bxh2"]}], "pf": "4r2k/2p2p1p/3b2p1/8/Q7/1pPBq3/1P5P/1K1R1R2 w - - 0 30"}, {"id": "6yrR3#0", "pz": "6yrR3", "r": 1091, "th": ["clearance", "endgame", "fork", "long", "mate", "mateIn3", "sacrifice"], "s": "b", "fen": "6k1/1p1q3p/p5pQ/2p5/2PnR3/1P6/P4PPP/6K1 b - - 0 35", "lm": "", "ctx": "", "t": {"u": ["d4e2", "e4e2", "d7d1", "e2e1", "d1e1"], "l": ["35...Ne2+", "36. Rxe2", "36...Qd1+", "37. Re1", "37...Qxe1#"], "p": 4}, "m": [{"u": ["d4f5"], "l": ["35...Nf5"]}], "pf": "6k1/1p1q3p/p5pQ/2p5/2Pnp3/1P2R3/P4PPP/6K1 w - - 4 35"}, {"id": "u9xvm#0", "pz": "u9xvm", "r": 1211, "th": ["attraction", "exposedKing", "long", "mate", "mateIn3", "middlegame", "pillsburysMate", "sacrifice"], "s": "b", "fen": "r6r/p1n1k3/2p5/1p6/4NnP1/4bB2/PP5B/R4R1K b - - 1 31", "lm": "", "ctx": "", "t": {"u": ["h8h2", "h1h2", "a8h8", "h2g3", "h8h3"], "l": ["31...Rxh2+", "32. Kxh2", "32...Rh8+", "33. Kg3", "33...Rh3#"], "p": 4}, "m": [{"u": ["c7d5"], "l": ["31...Ncd5"]}], "pf": "r6r/p1n1k3/2p5/1p6/4NnP1/4b3/PP2B2B/R4R1K w - - 0 31"}, {"id": "NUtU9#0", "pz": "NUtU9", "r": 1413, "th": ["discoveredAttack", "kingsideAttack", "mate", "mateIn2", "middlegame", "short"], "s": "w", "fen": "4brk1/1p3p1p/4pp2/1Pp5/2q1P3/r3PR2/5QPP/5R1K w - - 0 31", "lm": "", "ctx": "", "t": {"u": ["f3g3", "g8h8", "f2f6"], "l": ["31. Rg3+", "31...Kh8", "32. Qxf6#"], "p": 2}, "m": [{"u": ["f2g3"], "l": ["31. Qg3+"]}], "pf": "4brk1/1p3ppp/4pN2/1Pp5/2q1P3/r3PR2/5QPP/5R1K b - - 1 30"}, {"id": "990jb#0", "pz": "990jb", "r": 2259, "th": ["crushing", "endgame", "master", "queenEndgame", "skewer", "veryLong"], "s": "w", "fen": "5Q2/8/5pq1/6kp/6p1/5PPP/6K1/8 w - - 2 55", "lm": "", "ctx": "", "t": {"u": ["f3f4", "g5f5", "f8c8", "f5e4", "c8c2", "e4d5", "c2g6"], "l": ["55. f4+", "55...Kf5", "56. Qc8+", "56...Ke4", "57. Qc2+", "57...Kd5", "58. Qxg6"], "p": 6}, "m": [{"u": ["h3h4"], "l": ["55. h4+"]}], "pf": "5Q2/8/5pqk/7p/6p1/5PPP/6K1/8 b - - 1 54"}, {"id": "heKt4#0", "pz": "heKt4", "r": 892, "th": ["crushing", "discoveredAttack", "kingsideAttack", "master", "middlegame", "short"], "s": "b", "fen": "r4rk1/p4ppp/4b3/3qp3/1P1b4/P2Q1B2/3B1PPP/2R2RK1 b - - 1 18", "lm": "", "ctx": "", "t": {"u": ["d4f2", "f1f2", "d5d3", "f3a8", "f8a8", "c1e1", "d3a3", "e1e5", "a3a1"], "l": ["18...Bxf2+", "19. Rxf2", "19...Qxd3", "20. Bxa8", "20...Rxa8", "21. Re1", "21...Qxa3", "22. Rxe5", "22...Qa1+"], "p": 2}, "m": [{"u": ["e5e4", "f3e4", "d5e5", "e4a8", "f8a8", "d2c3", "d4c3"], "l": ["18...e4", "19. Bxe4", "19...Qe5", "20. Bxa8", "20...Rxa8", "21. Bc3", "21...Bxc3"]}], "pf": "r4rk1/p4ppp/4b3/3qp3/1P1b4/P2Q4/3BBPPP/2R2RK1 w - - 0 18"}, {"id": "qg8ZK#0", "pz": "qg8ZK", "r": 947, "th": ["crushing", "deflection", "opening", "short"], "s": "w", "fen": "r2qkb1r/4pppp/p1pp4/3nP3/Q2P4/4Bb2/PP3PPP/RN3RK1 w kq - 0 13", "lm": "", "ctx": "", "t": {"u": ["a4c6", "d8d7", "c6a8", "d7d8", "a8a6"], "l": ["13. Qxc6+", "13...Qd7", "14. Qxa8+", "14...Qd8", "15. Qxa6"], "p": 4}, "m": [{"u": ["g2f3", "d8d7"], "l": ["13. gxf3", "13...Qd7"]}], "pf": "r2qkb1r/4pppp/p1pp4/3nP3/Q2P2b1/4BN2/PP3PPP/RN3RK1 b kq - 5 12"}, {"id": "26c9k#0", "pz": "26c9k", "r": 1830, "th": ["advantage", "attraction", "kingsideAttack", "middlegame", "sacrifice", "veryLong"], "s": "b", "fen": "r3r1k1/p5p1/1p1bNnp1/8/2Pq4/P7/4QPPP/R3RBK1 b - - 0 23", "lm": "", "ctx": "", "t": {"u": ["d6h2", "g1h2", "d4h4", "h2g1", "f6g4", "e2g4", "h4g4", "e6c7", "e8e1"], "l": ["23...Bxh2+", "24. Kxh2", "24...Qh4+", "25. Kg1", "25...Ng4", "26. Qxg4", "26...Qxg4", "27. Nc7", "27...Rxe1"], "p": 6}, "m": [{"u": ["d4h4", "g2g3", "h4h5", "e2b2", "d6c5", "f1g2", "a8c8", "g2d5"], "l": ["23...Qh4", "24. g3", "24...Qh5", "25. Qb2", "25...Bc5", "26. Bg2", "26...Rac8", "27. Bd5"]}], "pf": "r3r1k1/p5p1/1p1bpnp1/6N1/2Pq4/P7/4QPPP/R3RBK1 w - - 2 23"}]};
 
 /* ------------------------------------------------------------------ chess rules */
 const FILES = "abcdefgh";
@@ -648,6 +689,7 @@ const deckLoad = {
     c.pf = r[5]; c.lm = r[6];
     c.t = { u: r[7], p: r[8], e: r[9], x: r[10], c: r[11] };
     c.m = r[12].map(u => ({ u }));
+    if (r.length > 13) c.pr = r[13];            // the crux has its own rating (r); pr: its puzzle's
     return c;
   },
   async json(url, keep) {
@@ -818,7 +860,8 @@ const DEFAULT_SRS = {
   hard: 1.2                // growth for Hard
 };
 /* Settings you can change: how you solve, auto-next, and four schedule knobs. The rest of DEFAULT_SRS is fixed. */
-const DEFAULT_SETTINGS = { v: 3, mode: "play", auto: false, engine: false, newPerDay: 20, rating: { lo: 600, hi: 3000 }, srs: { ...DEFAULT_SRS } };
+const HISTORY_SIZES = [25, 50, 100, 250, 500, 1000];
+const DEFAULT_SETTINGS = { v: 3, historyMax: 100, mode: "play", auto: false, engine: false, newPerDay: 20, rating: { lo: 600, hi: 3000 }, mainLine: false, srs: { ...DEFAULT_SRS } };
 function normalizeSettings(st) {
   const old = st.settings || {}, srs = old.srs || {};
   const pick = (k, d) => (typeof srs[k] === "number" && isFinite(srs[k]) ? srs[k] : d);
@@ -832,15 +875,18 @@ function normalizeSettings(st) {
     auto: !!old.auto,
     engine: !!old.engine,
     newPerDay,
-    // Puzzle ratings to practise: 0 = no limit on that side.
+    historyMax: HISTORY_SIZES.includes(+old.historyMax) ? +old.historyMax : 100,   // puzzles kept in History
+    // Ratings to practise: 0 = no limit on that side.
     // (before v3 there was no rating setting: everyone starts from the default range)
     rating: old.rating && (old.v || 0) >= 3
       ? { lo: Math.max(0, Math.round(+old.rating.lo || 0)), hi: Math.max(0, Math.round(+old.rating.hi || 0)) }
       : { ...DEFAULT_SETTINGS.rating },
+    mainLine: !!old.mainLine,   // only cruxes on their puzzle's main line
     srs: { ...DEFAULT_SRS, reviewsPerDay: pick("reviewsPerDay", 0), learnN, mod: pick("mod", 100) }
   };
   st.suspended = st.suspended || {};
   st.news = st.news && typeof st.news === "object" ? st.news : {};   // tour and update pieces seen (synced)
+  st.history = st.history && typeof st.history === "object" ? st.history : {};   // puzzles done, by entry id (synced)
   return st;
 }
 const store = {
@@ -1018,7 +1064,7 @@ function openSaveDialog() {
 /* ------------------------------------------------------------------ scheduler */
 const DAY = 86400000, MIN = 60000;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-function freshState() { return { settings: { ...DEFAULT_SETTINGS, srs: { ...DEFAULT_SRS } }, groups: {}, seen: {}, cruxes: {}, suspended: {}, news: {},
+function freshState() { return { settings: { ...DEFAULT_SETTINGS, srs: { ...DEFAULT_SRS } }, groups: {}, seen: {}, cruxes: {}, suspended: {}, news: {}, history: {},
                                   daily: { date: today(), newDone: 0, reviews: 0 } }; }
 
 /*
@@ -1385,28 +1431,44 @@ function setDeck(deck) {
   // Every puzzle's rating, known from the start (the website's index has them, so the rating
   // filter works before, or without, the puzzles themselves being downloaded).
   app.ratingOf = new Map(deck.cruxes.map(c => [c.id, c.r]));
+  app.ownRating = new Set(deck.cruxes.filter(c => c.pr !== undefined).map(c => c.id));   // rated as a crux (rate_cruxes.py)
+  // Cruxes on a side line of their puzzle (the opponent defends differently from the puzzle), for the main-line filter.
+  app.sideLine = new Set(deck.cruxes.filter(c => c.ml === 0).map(c => c.id));
   deck.groups.forEach((g, i) => {
     g.num = i;
-    g.members.forEach((id, k) => { app.groupOf.set(id, g); if (g.mr) app.ratingOf.set(id, g.mr[k]); });
+    g.members.forEach((id, k) => {
+      app.groupOf.set(id, g);
+      // The index's ratings: the crux's own, or (negative) its puzzle's where it has none yet.
+      if (g.mr) { app.ratingOf.set(id, Math.abs(g.mr[k])); if (g.mr[k] > 0) app.ownRating.add(id); }
+      if (g.ml && g.ml[k] === "0") app.sideLine.add(id);
+    });
   });
 }
-/* The puzzle-rating filter (Settings). A group takes part if it has a puzzle in the range, and
-   only those puzzles of it are given. Everything's on the device, so it works offline too. */
+/* How a rating is shown: a crux's own (from Maia), or its puzzle's where it has none yet. */
+function ratingText(id) {
+  const r = app.ratingOf.get(id);
+  return r === undefined ? "" : app.ownRating.has(id) ? `crux rating ${r}` : `puzzle rating ${r}`;
+}
+/* What to practise (Settings): a rating range, and main-line puzzles only or not. A group takes
+   part if it has a puzzle that fits, and only those puzzles of it are given. Everything's on the
+   device, so it works offline too. */
 function ratingRange() { const r = (app.state && app.state.settings.rating) || {}; return { lo: r.lo || 0, hi: r.hi || 0 }; }
-function inRatingRange(id, lo, hi) {
+function mainLineOnly() { return !!(app.state && app.state.settings.mainLine); }
+function inRatingRange(id, lo, hi, main = mainLineOnly()) {
+  if (main && app.sideLine.has(id)) return false;
   const r = app.ratingOf.get(id);
   return r === undefined || ((!lo || r >= lo) && (!hi || r <= hi));
 }
 function membersInRange(g) {
-  const { lo, hi } = ratingRange();
-  if (!lo && !hi) return g.members;
-  const key = lo + "-" + hi;
-  if (g._rk !== key) { g._rk = key; g._in = g.members.filter(id => inRatingRange(id, lo, hi)); }
+  const { lo, hi } = ratingRange(), main = mainLineOnly();
+  if (!lo && !hi && !main) return g.members;
+  const key = lo + "-" + hi + (main ? "m" : "");
+  if (g._rk !== key) { g._rk = key; g._in = g.members.filter(id => inRatingRange(id, lo, hi, main)); }
   return g._in;
 }
-function groupsInRange(lo, hi) {
-  if (!lo && !hi) return app.deck.groups.length;
-  return app.deck.groups.reduce((n, g) => n + (g.members.some(id => inRatingRange(id, lo, hi)) ? 1 : 0), 0);
+function groupsInRange(lo, hi, main = mainLineOnly()) {
+  if (!lo && !hi && !main) return app.deck.groups.length;
+  return app.deck.groups.reduce((n, g) => n + (g.members.some(id => inRatingRange(id, lo, hi, main)) ? 1 : 0), 0);
 }
 function lastPly(c) {
   // The last half-move of the puzzle: where you have a choice again (or the payoff, for decks without puzzle ends).
@@ -1434,8 +1496,8 @@ function updateCounts() {
   $("session").textContent = app.sessionDone ? `This session: ${app.sessionOk} of ${app.sessionDone} solved` : "";
   const engKey = engine.available() ? " · <kbd>E</kbd> Stockfish" : "";
   $("keys").innerHTML = cards()
-    ? "<span><kbd>A</kbd> show answer · <kbd>Y</kbd> had it · <kbd>N</kbd> missed it · <kbd>←</kbd><kbd>→</kbd> step</span><span><kbd>P</kbd> progress · <kbd>S</kbd> settings" + engKey + "</span>"
-    : "<span><kbd>A</kbd> show answer · <kbd>Enter</kbd> next · <kbd>←</kbd><kbd>→</kbd> step</span><span><kbd>P</kbd> progress · <kbd>S</kbd> settings" + engKey + "</span>";
+    ? "<span><kbd>A</kbd> show answer · <kbd>Y</kbd> had it · <kbd>N</kbd> missed it · <kbd>←</kbd><kbd>→</kbd> step</span><span><kbd>H</kbd> history · <kbd>P</kbd> progress · <kbd>S</kbd> settings" + engKey + "</span>"
+    : "<span><kbd>A</kbd> show answer · <kbd>Enter</kbd> next · <kbd>←</kbd><kbd>→</kbd> step</span><span><kbd>H</kbd> history · <kbd>P</kbd> progress · <kbd>S</kbd> settings" + engKey + "</span>";
 }
 function setVerdict(cls, title, text) {
   $("prompt").textContent = title; $("prompt").className = "prompt v " + cls;
@@ -1477,9 +1539,12 @@ function showDone() {
   const upcoming = app.deck.groups.map(g => sched.gs(g.sig)).filter(s => s && s.status !== "new").map(s => s.due).sort((a, b) => a - b)[0];
   const left = app.deck.groups.filter(g => !sched.gs(g.sig) && sched.active(g)).length;
   let txt = "No groups are due right now.";
-  const rr = ratingRange();
-  if ((rr.lo || rr.hi) && !app.deck.groups.some(g => membersInRange(g).length)) {
-    $("doneText").textContent = `No puzzles are rated ${ratingLabel(rr.lo, rr.hi).replace("Up to", "up to")}. Widen the puzzle rating in Settings.`;
+  const rr = ratingRange(), main = mainLineOnly();
+  if ((rr.lo || rr.hi || main) && !app.deck.groups.some(g => membersInRange(g).length)) {
+    const rated = rr.lo || rr.hi ? ` rated ${ratingLabel(rr.lo, rr.hi).replace("Up to", "up to")}` : "";
+    $("doneText").textContent = main
+      ? `No main-line puzzles are${rated || " here"}. Widen the rating, or turn off Main line only, in Settings.`
+      : `No puzzles are${rated}. Widen the rating in Settings.`;
     $("done").hidden = false;
     $("prompt").textContent = ""; $("prompt").className = "prompt";
     setMsg("", ""); $("lines").hidden = true; $("fenRow").classList.add("off"); showEngineBox(false); setActions("none");
@@ -1596,6 +1661,9 @@ function onUserMove(m) {
   cur.played = { from: m.from, to: m.to, at: cur.idx, u };
   finish(false, tempt, moveLabel(before, m));
 }
+/* A tempting move that draws on the spot ends its line with a mark saying why (publish_site.py). */
+const DRAW_WHY = { "=s": "stalemate", "=m": "too little material is left to mate", "=r": "it repeats the position a third time", "=f": "the fifty-move rule" };
+function drawAtOnce(m) { return DRAW_WHY[m.u.find(x => x[0] === "=")] || ""; }
 /* Where the puzzle stops: a note when more than one move wins from there. */
 function endNote(cur) {
   return cur.c.t.c && cur.c.t.c.length > 1 ? `Then ${cur.c.t.c.map(escapeHtml).join(" and ")} both win: puzzle over. ` : "";
@@ -1614,10 +1682,14 @@ function finish(ok, tempt, played) {
     autoplay(cur);
     return;
   }
-  grade(ok);
+  grade(ok, ok ? "solved" : tempt ? "tempted:" + played : played ? "wrong:" + played : "answer");
   const s = sched.gs(cur.group.sig);
   if (ok) setVerdict("good", "Solved", `${endNote(cur)}${nextText(s)}`);
-  else if (tempt) setVerdict("bad", "Tempting, but no", `${escapeHtml(played)} is the usual try; its refutation is below. ${nextText(s)}`);
+  else if (tempt) {
+    const draw = drawAtOnce(tempt), refuted = tempt.u.filter(x => x[0] !== "=").length > 1;
+    setVerdict("bad", "Tempting, but no", `${escapeHtml(played)} is the usual try; `
+      + (draw ? `it's a draw at once: ${draw}. ` : refuted ? "its refutation is below. " : "it gives the result away. ") + nextText(s));
+  }
   else if (played) setVerdict("bad", "Not this one", `${escapeHtml(played)} misses it. ${nextText(s)}`);
   else setVerdict("bad", "The answer", `${endNote(cur)}${nextText(s)}`);
   setActions("after");
@@ -1629,11 +1701,14 @@ function finish(ok, tempt, played) {
     app.timer = setTimeout(nextPuzzle, 1500);
   }
 }
-function grade(ok) {
+function grade(ok, how) {
   const cur = app.cur;
   if (!cur || cur.graded) return;
   cur.graded = true; cur.ok = ok;
-  sched.grade(cur.group, cur.c.id, ok ? "good" : "again");
+  const before = hist.srs(app.state.groups[cur.group.sig], cur.group), now = Date.now();
+  sched.grade(cur.group, cur.c.id, ok ? "good" : "again", now);
+  hist.add(app.state, { t: now, id: cur.c.id, g: cur.group.sig, ok, how: how || (cards() ? (ok ? "had" : "missed") : ok ? "solved" : "answer"),
+                           b: before, a: hist.srs(app.state.groups[cur.group.sig], cur.group, now) });
   store.save(app.state);
   app.sessionDone++; if (ok) app.sessionOk++;
   updateCounts();
@@ -1683,10 +1758,12 @@ function showLines(cur, upto) {
   c.m.forEach((m, k) => {
     const ps = positionsOf(c.fen, m.u.slice(0, 6));
     cur["m" + k] = ps;
-    if (ps.length <= 2) return;
+    const draw = drawAtOnce(m);
+    if (ps.length <= 2 && !draw) return;
     const mine = cur.played && cur.played.at === 0 && cur.played.u === m.u[0];
     html += `<div class="lineblock tempt${mine ? " played" : ""}"><span class="tag tempt">Tempting</span><span class="mv" data-line="m${k}" data-i="0">start</span> `;
     for (let i = 1; i < ps.length; i++) html += `<span class="mv" data-line="m${k}" data-i="${i}">${escapeHtml(ps[i].label)}</span> `;
+    if (draw) html += `<span class="drawnote">a draw at once: ${draw}</span>`;
     html += `</div>`;
   });
   html += `<div class="about" id="about"></div>`;
@@ -1705,7 +1782,8 @@ function showAbout(cur) {
   const themes = c.th.filter(t => !/^(short|long|veryLong|middlegame|endgame|opening|master|crushing|advantage|mate|oneMove)$/.test(t));
   el.innerHTML = `<a href="#" id="lnkGroup">Group ${cur.group.num + 1}</a><span>${state}</span>`
     + `<a href="https://lichess.org/training/${encodeURIComponent(c.pz)}" target="_blank" rel="noopener">lichess ${escapeHtml(c.pz)}</a>`
-    + `<span>rating ${c.r}</span>${themes.length ? `<span>${escapeHtml(themes.join(", "))}</span>` : ""}`;
+    + `<span title="${c.pr !== undefined ? "The crux's own rating (from Maia); its lichess puzzle is rated " + c.pr : "The lichess puzzle's rating (this crux has no rating of its own yet)"}">`
+    + `${c.pr !== undefined ? `crux rating ${c.r} · puzzle ${c.pr}` : `puzzle rating ${c.r}`}</span>${themes.length ? `<span>${escapeHtml(themes.join(", "))}</span>` : ""}`;
   $("lnkGroup").addEventListener("click", ev => { ev.preventDefault(); openProgress(cur.group); });
 }
 function lineOf(line) { const cur = app.cur; return !cur ? null : line === "t" ? cur.positions.slice(0, (cur.showN || 0) + 1) : cur[line]; }
@@ -1767,8 +1845,98 @@ document.addEventListener("keydown", ev => {
   else if (lower === "y") judge(true);
   else if (lower === "n") judge(false);
   else if (lower === "p") openProgress();
+  else if (lower === "h") openHistory();
   else if (lower === "e" && !$("engineBox").hidden) setEngine(!engine.on);
 });
+
+/* ------------------------------------------------------------------ history */
+/* Every puzzle you do, newest first, with where its group stood in the spaced repetition before
+   and after (the same puzzle twice in five minutes is two entries). Kept with the progress, one
+   record per entry, so it syncs; each device keeps the newest Settings › History keeps. */
+const hist = {
+  srs(s, g, now) {
+    if (!s) return { st: "new" };
+    const need = Math.max(1, Math.min(sched.P().learnN, g.members.length));
+    const o = { st: s.status, step: s.step || 0, need, iv: s.interval || 0 };
+    if (now) o.inMs = Math.max(0, s.due - now);
+    return o;
+  },
+  add(st, e) {
+    st.history = st.history || {};
+    const id = e.t.toString(36) + Math.random().toString(36).slice(2, 6);
+    st.history[id] = e;
+    this.trim(st);
+  },
+  trim(st) {
+    const max = st.settings.historyMax || 100, ids = Object.keys(st.history || {});
+    if (ids.length <= max) return;
+    ids.sort((a, b) => st.history[b].t - st.history[a].t).slice(max).forEach(id => delete st.history[id]);
+  },
+  list() { return Object.values(app.state.history || {}).sort((a, b) => b.t - a.t); },
+  dur(ms) {
+    if (ms < 90 * 1000) return "a minute";
+    if (ms < 90 * MIN) return `${Math.round(ms / MIN)} min`;
+    if (ms < 20 * 3600000) return `${Math.round(ms / 3600000)} h`;
+    const d = Math.round(ms / DAY);
+    return d < 60 ? `${d} day${d === 1 ? "" : "s"}` : d < 700 ? `${Math.round(d / 30)} months` : `${(d / 365).toFixed(1)} years`;
+  },
+  before(b) {
+    if (!b || b.st === "new") return "New group";
+    if (b.st === "learning") return `Learning (${b.step} of ${b.need})`;
+    if (b.st === "relearn") return "Relearning";
+    return `Review (every ${this.dur(b.iv * DAY)})`;
+  },
+  after(a) {
+    if (!a) return "";
+    const back = a.inMs !== undefined ? ` · back in ${this.dur(a.inMs)}` : "";
+    if (a.st === "learning") return `Learning (${a.step} of ${a.need})${back}`;
+    if (a.st === "relearn") return `Relearning${back}`;
+    return `Learned${back}`;
+  },
+  result(e) {
+    const [kind, mv] = String(e.how).split(":");
+    return { solved: "Solved", had: "Had it", missed: "Missed it", answer: "Showed the answer",
+             tempted: `Tempted by ${mv}`, wrong: `Played ${mv}` }[kind] || (e.ok ? "Solved" : "Missed");
+  }
+};
+function dayName(t) {
+  const d = new Date(t), now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === now.toDateString()) return "Today";
+  if (d.toDateString() === y.toDateString()) return "Yesterday";
+  return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+}
+function renderHistory() {
+  const all = hist.list(), max = app.state.settings.historyMax;
+  $("histInfo").textContent = all.length
+    ? `Your last ${all.length === 1 ? "puzzle" : all.length + " puzzles"}, newest first (it keeps ${max}: change it in Settings).`
+    : "Nothing yet: the puzzles you do will show here, with how each one went.";
+  let html = "", day = "";
+  all.forEach((e, i) => {
+    const dn = dayName(e.t);
+    if (dn !== day) { html += `<div class="hday">${dn}</div>`; day = dn; }
+    const g = app.deck.groups.find(x => x.sig === e.g), r = app.ratingOf.get(e.id);
+    const time = new Date(e.t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    html += `<div class="hrow"><span class="htime">${time}</span><div class="hmain">`
+      + `<div><span class="hres ${e.ok ? "ok" : "bad"}">${e.ok ? "✓" : "✗"} ${escapeHtml(hist.result(e))}</span></div>`
+      + `<div class="hsub"><span class="htime2">${time} · </span>${g ? `Group ${g.num + 1}` : "A group no longer in the set"}${r ? ` · ${ratingText(e.id)}` : ""}</div>`
+      + `<div class="hsrs">${escapeHtml(hist.before(e.b))} <span class="arrow">→</span> ${escapeHtml(hist.after(e.a))}</div></div>`
+      + (g ? `<button class="btn" type="button" data-i="${i}" title="Practise this puzzle again">Again</button>` : "<span></span>")
+      + `</div>`;
+  });
+  $("histList").innerHTML = html;
+  $("histList").querySelectorAll("button[data-i]").forEach(b => b.addEventListener("click", () => {
+    const e = all[+b.dataset.i], g = app.deck.groups.find(x => x.sig === e.g);
+    $("dlgHistory").close();
+    if (g) startWhenLoaded(g, e.id);
+  }));
+}
+function openHistory() {
+  renderHistory();
+  if (!$("dlgHistory").open) $("dlgHistory").showModal();
+  $("dlgHistory").querySelector(".dlg").scrollTop = 0;
+}
+$("btnHistory").addEventListener("click", openHistory);
+$("btnHistClose").addEventListener("click", () => $("dlgHistory").close());
 
 /* ------------------------------------------------------------------ settings */
 const dlgS = $("dlgSettings");
@@ -1776,11 +1944,13 @@ function closestSpacing(mod) { return ["60", "100", "160"].reduce((a, b) => (Mat
 function openSettings() {
   if (dlgS.open || $("dlgProgress").open) return;
   const s = app.state.settings;
-  $("optMode").value = s.mode; $("optAuto").checked = s.auto;
+  $("optMode").value = s.mode; $("optAuto").checked = s.auto; $("optMainLine").checked = !!s.mainLine;
   $("optNew").value = s.newPerDay; $("optRevMax").value = s.srs.reviewsPerDay; $("optLearnN").value = s.srs.learnN;
   $("optSpacing").value = closestSpacing(s.srs.mod);
   $("rowAuto").hidden = s.mode === "cards";
   fillRating(s.rating);
+  $("optHistMax").innerHTML = HISTORY_SIZES.map(n => `<option value="${n}">${n} puzzles</option>`).join("");
+  $("optHistMax").value = String(s.historyMax);
   dlgS.showModal();
 }
 $("btnSettings").addEventListener("click", openSettings);
@@ -1810,14 +1980,15 @@ function ratingShown(ev) {
   a.style.zIndex = +a.value >= R_MAX - R_STEP ? 3 : 2; b.style.zIndex = 2;
   const pos = v => (v - R_MIN) / (R_MAX - R_MIN) * 100;
   const f = $("ratingFill"); f.style.left = pos(+a.value) + "%"; f.style.width = (pos(+b.value) - pos(+a.value)) + "%";
-  const { lo, hi } = ratingChosen(), n = groupsInRange(lo, hi), all = app.deck.groups.length;
+  const { lo, hi } = ratingChosen(), main = $("optMainLine").checked, n = groupsInRange(lo, hi, main), all = app.deck.groups.length;
   $("ratingVal").textContent = ratingLabel(lo, hi);
   a.setAttribute("aria-valuetext", lo ? String(lo) : "no lower limit");
   b.setAttribute("aria-valuetext", hi ? String(hi) : "no upper limit");
-  $("ratingInfo").textContent = !lo && !hi ? `All ${all.toLocaleString()} groups`
+  $("ratingInfo").textContent = !lo && !hi && !main ? `All ${all.toLocaleString()} groups`
     : `${n.toLocaleString()} of ${all.toLocaleString()} groups`;   // short: no jump in the layout while dragging
 }
 $("optRatingLo").addEventListener("input", ratingShown);
+$("optMainLine").addEventListener("change", ratingShown);
 $("optRatingHi").addEventListener("input", ratingShown);
 /* Dragging (mouse, finger or pen): the handle nearest to where you press follows you. The two inputs
    underneath are what the keyboard and screen readers use. */
@@ -1882,14 +2053,17 @@ dlgS.addEventListener("close", () => {
   s.srs.reviewsPerDay = num("optRevMax", 0, 9999, s.srs.reviewsPerDay);
   s.srs.learnN = num("optLearnN", 1, 6, s.srs.learnN);
   if ($("optSpacing").value !== closestSpacing(s.srs.mod)) s.srs.mod = +$("optSpacing").value;
-  const r = ratingChosen(), ratingChanged = r.lo !== s.rating.lo || r.hi !== s.rating.hi;
-  s.rating = r;
+  s.historyMax = +$("optHistMax").value || s.historyMax;
+  hist.trim(app.state);
+  const r = ratingChosen(), main = $("optMainLine").checked;
+  const ratingChanged = r.lo !== s.rating.lo || r.hi !== s.rating.hi || main !== !!s.mainLine;
+  s.rating = r; s.mainLine = main;
   if (JSON.stringify(s) === before) return;
   store.save(app.state);
   updateCounts();
   if (!app.cur) nextPuzzle();
   // A puzzle outside the new range that isn't finished gives way to one inside it.
-  else if (ratingChanged && !app.cur.finished && !inRatingRange(app.cur.c.id, r.lo, r.hi)) nextPuzzle();
+  else if (ratingChanged && !app.cur.finished && !inRatingRange(app.cur.c.id, r.lo, r.hi, main)) nextPuzzle();
   else if (modeChanged && !app.cur.finished) startPuzzle(app.cur.group, app.cur.c);
   else if (modeChanged) nextPuzzle();
 });
@@ -2043,7 +2217,7 @@ function renderProgress() {
       + (app.state.suspended[g.sig] ? " suspended" : "") + (membersInRange(g).length ? "" : " out");
     t.style.background = tileColor(st);
     t.title = `Group ${g.num + 1}: ${g.members.length} puzzles, ${st.status === "review" ? "learned" : st.status}`
-      + (membersInRange(g).length ? "" : " (none in your rating range)");
+      + (membersInRange(g).length ? "" : mainLineOnly() ? " (none in your rating range on the main line)" : " (none in your rating range)");
     t.dataset.num = g.num;
     t.addEventListener("click", () => showGroupDetail(g));
     tiles.appendChild(t);
@@ -2475,6 +2649,7 @@ const sync = {
     for (const [k, v] of Object.entries(st.seen || {})) put("s:" + k, v);
     for (const k of Object.keys(st.suspended || {})) if (st.suspended[k]) put("u:" + k, true);
     for (const k of Object.keys(st.news || {})) if (st.news[k]) put("n:" + k, 1);   // tour / updates seen
+    for (const [k, v] of Object.entries(st.history || {})) put("h:" + k, v);       // history entries
     put("o", st.settings);
     const d = st.daily || {};
     put("d:" + this.conf.device, { date: d.date, newDone: d.newDone || 0, reviews: d.reviews || 0 });
@@ -2485,6 +2660,7 @@ const sync = {
     const v = type === "g" ? st.groups[key] : type === "c" ? st.cruxes[key] : type === "s" ? st.seen[key]
             : type === "u" ? (st.suspended[key] ? true : undefined) : type === "o" ? st.settings
             : type === "n" ? ((st.news || {})[key] ? 1 : undefined)
+            : type === "h" ? (st.history || {})[key]
             : type === "d" ? (key === this.conf.device ? { date: st.daily.date, newDone: st.daily.newDone || 0, reviews: st.daily.reviews || 0 } : undefined)
             : undefined;
     return v === undefined ? null : v;
@@ -2498,6 +2674,7 @@ const sync = {
     else if (type === "s") setOrDel(st.seen, c);
     else if (type === "u") setOrDel(st.suspended, c ? true : null);
     else if (type === "n") { st.news = st.news || {}; setOrDel(st.news, c ? 1 : null); }
+    else if (type === "h") { st.history = st.history || {}; setOrDel(st.history, c); }
     else if (type === "o" && c) st.settings = normalizeSettings({ settings: c }).settings;
   },
   /* Called before each save: whatever changed since the last save gets stamped and queued. */
@@ -2675,9 +2852,14 @@ const sync = {
 };
 /* After merging other devices' changes: save, and show the new state. */
 function afterSyncMerge() {
+  // Other devices' entries joined the history: keep the newest as many as it keeps (the removals sync too).
+  const n = Object.keys(app.state.history || {}).length;
+  hist.trim(app.state);
+  if (Object.keys(app.state.history || {}).length < n) sync.track(app.state);
   lsSet(PAGE_KEY + "state", app.state);
   updateCounts();
   if ($("dlgProgress").open) renderProgress();
+  if ($("dlgHistory").open) renderHistory();
 }
 
 /* ---- the Sync dialog (from Settings), and links from another device */
@@ -2767,7 +2949,7 @@ $("btnSyncClose").addEventListener("click", () => dlgSync.close());
 function syncFromLink() {
   const m = location.hash.match(/[#&]sync=([A-Za-z0-9-]+)/);
   if (!m) return;
-  history.replaceState(null, "", location.pathname + location.search);   // the code doesn't stay in the address bar
+  window.history.replaceState(null, "", location.pathname + location.search);   // the code doesn't stay in the address bar
   const code = cleanCode(m[1]);
   if (!code || !sync.available() || (sync.on() && sync.conf.code === code)) return;
   openSync(code);
@@ -2804,11 +2986,13 @@ const tour = {
         + (engine.available() ? ` You can also play moves on the board and switch on <b>Stockfish</b>${kb(" (E)")} to analyse, as on lichess.` : "") },
     { target: ".counts", title: "Today", text: () => "<b>Due</b>: groups to review now. <b>New</b>: groups you can still start today. "
         + "<b>Learned</b>: groups you know." },
+    { target: "#btnHistory", title: "History", text: () => "Your last puzzles, newest first: how each went, and where its group "
+        + "stood in the spaced repetition before and after. <b>Again</b> replays one." + kb(" Shortcut: H.") },
     { target: "#btnProgress", title: "Progress", text: () => "Every group as a tile, coloured by how well you know it. "
         + "Tap one to practise it, suspend it or start it over." + kb(" Shortcut: P.") },
-    { target: "#btnSettings", title: "Settings", text: () => "Slide the <b>puzzle rating</b> to the range you want, from beginner to grandmaster "
+    { target: "#btnSettings", title: "Settings", text: () => "Slide the <b>rating</b> to the range you want, from beginner to grandmaster "
         + `(${ratingLabel(ratingRange().lo, ratingRange().hi).replace("Up to", "up to").replace("All ratings", "all ratings")} now), `
-        + "play the moves or use flashcards, set new groups per day and review spacing, back up your progress, "
+        + "keep to the puzzles' <b>main line</b> if you like, play the moves or use flashcards, set new groups per day and review spacing, back up your progress, "
         + "and see <b>What's new</b>." + kb(" Shortcut: S.") },
     { target: "#btnSettings", when: () => sync.available(), title: "Sync your devices",
       text: () => (sync.on() ? "Sync is on here. " : "")
@@ -2838,9 +3022,22 @@ const tour = {
     { id: "cleaner-groups", target: "#btnProgress", title: "Cleaner groups",
       text: () => "Small groups are now checked by <b>Maia</b>, the student model behind the puzzles: a group stays only if practising one of "
         + "its puzzles really helps with the others. Fewer groups that mix two different ideas." },
-    { id: "rating", target: "#btnSettings", title: "Choose your puzzle rating",
-      text: () => "In <b>Settings</b>, slide the <b>puzzle rating</b> to the range you want, from beginner to grandmaster level, and you get only puzzles in it: groups with none in range "
-        + "are left out, and the others give you their puzzles in range. It works offline: every puzzle is on your device." }
+    { id: "rating", target: "#btnSettings", title: "Choose your rating range",
+      text: () => "In <b>Settings</b>, slide the <b>rating</b> to the range you want, from beginner to grandmaster level, and you get only puzzles in it: groups with none in range "
+        + "are left out, and the others give you their puzzles in range. It works offline: every puzzle is on your device." },
+    { id: "history", target: "#btnHistory", title: "History",
+      text: () => "Your last puzzles, newest first: how each one went, and where its group stood in the spaced repetition before and after "
+        + "(the same puzzle twice is two entries). <b>Again</b> replays one. It keeps 100 by default (Settings), syncs and works offline."
+        + kb(" Shortcut: H.") },
+    { id: "crux-ratings", when: () => app.ownRating && app.ownRating.size > 0, target: "#btnSettings", title: "Each crux rated on its own",
+      text: () => "A crux is often a later move of its puzzle, or a side line, so its puzzle's rating doesn't fit it. Now each one has its own: "
+        + "when it's the start of its puzzle, lichess's rating; otherwise an estimate from how often <b>Maia</b>, an AI that plays like people, "
+        + "finds its moves at each rating, put on lichess's scale. "
+        + "The rating slider and History use it; a puzzle's details show both." },
+    { id: "main-line", when: () => app.sideLine && app.sideLine.size > 0, target: "#btnSettings", title: "Main line only",
+      text: () => "Some cruxes come from side lines: Maia, an AI that plays like people, defends differently from the lichess puzzle, "
+        + "and a new crux comes up there. In <b>Settings</b>, turn on <b>Main line only</b> to practise only the cruxes on the puzzles' own lines. "
+        + "It works offline and syncs with your other devices." }
   ],
   applies(s) { return !s.when || s.when(); },
   /* What's been shown is kept with the progress (state.news: "tour" and each update's id), so it
