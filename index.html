@@ -133,6 +133,16 @@ button, select, input { font: inherit; color: inherit; }
 .msg.good h3 { color: var(--good); } .msg.bad h3 { color: var(--bad); }
 .msg p { margin: 0; }
 .actions { display: flex; gap: 10px; }
+/* Practising one group (from Progress): a bar saying so, and a smaller button for another of its puzzles */
+.focusbar { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border: 1px solid #5a4a12; border-radius: 8px;
+            background: rgba(255,207,74,.07); color: #ffe08a; font-size: 14px; }
+.focusbar b { font-weight: 700; }
+.focusbar button { margin-left: auto; background: none; border: 0; padding: 0; color: var(--muted); font-size: 13px;
+                   text-decoration: underline; cursor: pointer; }
+.focusbar button:hover { color: var(--ink); }
+.focusrow { display: flex; margin-top: -4px; }
+.focusrow .btn { padding: 7px 14px; font-size: 14px; border-color: #5a4a12; color: #ffe08a; }
+.focusrow .btn:hover { border-color: #ffcf4a; }
 .actions .btn { flex: 1; padding: 11px 14px; }
 .lines { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 12px; }
 .lineblock { font-family: var(--font-mono); font-size: 14px; line-height: 1.9; }
@@ -401,6 +411,7 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
     <div class="fenrow off" id="fenRow"><code id="fenText" title="The puzzle position"></code><button class="btn ib" id="btnCopyFen" type="button" title="Copy FEN" aria-label="Copy FEN"><span class="i-copy"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v8A1.5 1.5 0 0 0 5.5 15H9"/></g></svg></span><span class="i-done"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></g></svg></span><span class="lbl" id="lblCopy">Copy FEN</span></button></div>
   </div>
   <section class="side" aria-live="polite">
+    <div class="focusbar" id="focusBar" hidden><span id="focusText"></span><button type="button" id="btnFocusExit">Back to regular puzzles</button></div>
     <div class="prompt" id="prompt">Loading…</div>
     <div class="msg" id="msg"></div>
     <div class="atoms" id="atoms" hidden></div>
@@ -413,6 +424,7 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
       <button class="btn bad" id="btnMissed" type="button" title="N" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></g></svg>Missed it</button>
       <button class="btn good" id="btnHad" type="button" title="Y" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></g></svg>Had it</button>
     </div>
+    <div class="focusrow" id="focusRow" hidden><button class="btn" id="btnGroupMore" type="button" title="G"></button></div>
     <div class="engine" id="engineBox" hidden>
       <div class="enghead">
         <input class="switch" type="checkbox" id="optEngine" aria-label="Stockfish analysis">
@@ -1671,10 +1683,11 @@ function updateCounts() {
   document.querySelector(".counts .new").title = whole ? "New puzzles you can still start today" : "New groups you can still start today";
   document.querySelector(".counts .due").title = whole ? "Groups to review now (each comes back in a puzzle that has it)" : "Groups to review now";
   $("session").textContent = app.sessionDone ? `This session: ${app.sessionOk} of ${app.sessionDone} solved` : "";
-  const engKey = engine.available() ? " · <kbd>E</kbd> Stockfish" : "";
+  const engKey = (engine.available() ? " · <kbd>E</kbd> Stockfish" : "") + (app.focus ? " · <kbd>G</kbd> another with the group" : "");
   $("keys").innerHTML = cards()
     ? "<span><kbd>A</kbd> show answer · <kbd>Y</kbd> had it · <kbd>N</kbd> missed it · <kbd>←</kbd><kbd>→</kbd> step</span><span><kbd>H</kbd> history · <kbd>P</kbd> progress · <kbd>S</kbd> settings" + engKey + "</span>"
-    : "<span><kbd>A</kbd> show answer · <kbd>Enter</kbd> next · <kbd>←</kbd><kbd>→</kbd> step</span><span><kbd>H</kbd> history · <kbd>P</kbd> progress · <kbd>S</kbd> settings" + engKey + "</span>";
+    : `<span><kbd>A</kbd> show answer · <kbd>Enter</kbd> ${app.focus ? "back to regular" : "next"} · <kbd>←</kbd><kbd>→</kbd> step</span>`
+    + "<span><kbd>H</kbd> history · <kbd>P</kbd> progress · <kbd>S</kbd> settings" + engKey + "</span>";
 }
 function setVerdict(cls, title, text) {
   $("prompt").textContent = title; $("prompt").className = "prompt v " + cls;
@@ -1687,6 +1700,48 @@ function setActions(stage) {
   $("btnNext").hidden = stage !== "after";
   $("btnHad").hidden = $("btnMissed").hidden = stage !== "judge";
   $("btnBack").hidden = $("btnFwd").hidden = $("btnCopyFenM").hidden = stage !== "after" && stage !== "judge";
+  // Practising one group: Next goes back to regular puzzles; the smaller button, another puzzle with the group.
+  const f = app.focus, g = f && app.groupBySig.get(f.sig);
+  $("focusRow").hidden = stage !== "after" || !g;
+  if (stage === "after" && g) {
+    $("btnNext").textContent = "Back to regular puzzles";
+    const left = focusLeft(g, f);
+    $("btnGroupMore").textContent = `Another with group ${g.num + 1}` + (left ? ` (${left} not seen)` : "");
+  }
+  renderFocus();
+}
+/*
+ * Practising one group (Progress › Practise this group now): its puzzles - the whole puzzles that hold
+ * one of its cruxes, or with Cruxes only its cruxes - one at a time, those not seen yet this time
+ * first, until you go back to regular puzzles (the big button; the smaller one: another with the group).
+ */
+function focusItems(g) {
+  if (wholeMode() && (app.pzOfGroup.get(g.sig) || []).length) return { whole: true, ids: app.pzOfGroup.get(g.sig) };
+  return { whole: false, ids: g.members };
+}
+function focusLeft(g, f) { return focusItems(g).ids.filter(id => !f.seen.has(id)).length; }
+function startFocus(g) {
+  app.focus = { sig: g.sig, seen: new Set() };
+  updateCounts();
+  focusNext();
+}
+function focusNext() {
+  const f = app.focus, g = f && app.groupBySig.get(f.sig);
+  if (!g) { app.focus = null; return nextPuzzle(); }
+  const st = app.state, { whole, ids } = focusItems(g), cur = app.cur && app.cur.c.id;
+  const when = id => whole ? ((st.puzzles[id] && st.puzzles[id].last) || 0) : (st.seen[id] || 0);
+  const id = ids.slice().sort((a, b) => f.seen.has(a) - f.seen.has(b) || (a === cur) - (b === cur)
+                                         || when(a) - when(b) || shuffleKey(a) - shuffleKey(b))[0];
+  f.seen.add(id);
+  stopTimers();
+  $("done").hidden = true;
+  startWhenLoaded(g, id, whole);
+}
+function endFocus() { if (app.focus) { app.focus = null; renderFocus(); updateCounts(); } }
+function renderFocus() {
+  const f = app.focus, g = f && app.groupBySig.get(f.sig);
+  $("focusBar").hidden = !g;
+  if (g) $("focusText").innerHTML = `Practising <b>group ${g.num + 1}</b> only`;
 }
 function stopTimers() { clearTimeout(app.timer); clearTimeout(app.playTimer); clearTimeout(app.introTimer); app.timer = app.playTimer = app.introTimer = null; $("btnNext").textContent = "Next puzzle"; }
 function nextPuzzle() {
@@ -1905,7 +1960,7 @@ function finish(ok, tempt, played) {
   showLines(cur, ok ? cur.last + 1 : (cur.failAt || 0));
   if (!ok) autoplay(cur);
   $("btnNext").focus({ preventScroll: true });
-  if (ok && app.state.settings.auto) {
+  if (ok && app.state.settings.auto && !app.focus) {
     $("btnNext").textContent = "Next puzzle…";
     app.timer = setTimeout(nextPuzzle, 1500);
   }
@@ -2053,6 +2108,7 @@ function judge(ok) {
   const cur = app.cur;
   if (!cur || !cur.finished || cur.graded || !cards()) return;
   grade(ok);
+  if (app.focus) return setActions("after");
   nextPuzzle();
 }
 /* Play the solution through to the end of the puzzle, one move at a time (any stepping stops it). */
@@ -2176,7 +2232,9 @@ function showAnswer() { if (app.cur && !app.cur.finished) finish(false); }
 $("btnShow").addEventListener("click", showAnswer);
 $("btnBack").addEventListener("click", () => step(-1));
 $("btnFwd").addEventListener("click", () => step(1));
-$("btnNext").addEventListener("click", () => nextPuzzle());
+$("btnNext").addEventListener("click", () => { endFocus(); nextPuzzle(); });
+$("btnGroupMore").addEventListener("click", focusNext);
+$("btnFocusExit").addEventListener("click", () => { endFocus(); if (!app.cur || app.cur.finished) nextPuzzle(); });
 $("btnHad").addEventListener("click", () => judge(true));
 $("btnMissed").addEventListener("click", () => judge(false));
 $("btnExtra").addEventListener("click", () => { app.ahead = true; nextPuzzle(); });
@@ -2187,7 +2245,7 @@ document.addEventListener("keydown", ev => {
   const k = ev.key, lower = k.toLowerCase(), cur = app.cur;
   if (k === "Enter" || k === " ") {
     if (cur && !cur.finished && cards()) { ev.preventDefault(); showAnswer(); }
-    else if (!$("btnNext").hidden) { ev.preventDefault(); nextPuzzle(); }
+    else if (!$("btnNext").hidden) { ev.preventDefault(); endFocus(); nextPuzzle(); }
     return;
   }
   if (k === "ArrowRight") { step(1); ev.preventDefault(); return; }
@@ -2200,6 +2258,7 @@ document.addEventListener("keydown", ev => {
   else if (lower === "n") judge(false);
   else if (lower === "p") openProgress();
   else if (lower === "h") openHistory();
+  else if (lower === "g" && !$("focusRow").hidden) focusNext();
   else if (lower === "e" && !$("engineBox").hidden) setEngine(!engine.on);
 });
 
@@ -2297,6 +2356,7 @@ function renderHistory() {
   $("histList").querySelectorAll("button[data-i]").forEach(b => b.addEventListener("click", () => {
     const e = all[+b.dataset.i], g = app.deck.groups.find(x => x.sig === e.g);
     $("dlgHistory").close();
+    endFocus();
     if (e.p) startWhenLoaded(null, e.id, true);
     else if (g) startWhenLoaded(g, e.id);
   }));
@@ -2644,9 +2704,7 @@ function showGroupDetail(g) {
   });
   $("btnPractiseGroup").addEventListener("click", () => {
     $("dlgProgress").close();
-    const pid = wholeMode() ? sched.puzzleFor(g, app.cur && app.cur.c.id) : null;   // a whole puzzle with it, if there is one
-    if (pid) startWhenLoaded(g, pid, true);
-    else startWhenLoaded(g, sched.pickCrux(g));
+    startFocus(g);
   });
 }
 function openProgress(group) {
