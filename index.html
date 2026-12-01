@@ -39,6 +39,9 @@
 @media (min-width: 900px) { :root { --bs: min(clamp(360px, calc(100vh - 190px), 760px), calc(100vw - 460px)); } }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
+/* No pull-to-refresh: a swipe down at the top of the page doesn't reload it (Chrome, Firefox, Edge on
+   phones; Safari ignores this, but a reload there comes back to the same puzzle anyway) */
+html, body { overscroll-behavior-y: none; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 var(--font-body); }
 button, select, input { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -290,12 +293,12 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
 .atomhead .bit b { color: var(--ink); font-weight: 600; }
 .atomhead .bit.bad b { color: var(--bad); }
 .atomrow { display: flex; flex-wrap: wrap; gap: 9px; }
-.atom { position: relative; width: 70px; height: 78px; padding: 0; border-radius: 9px; border: 1.5px solid var(--line);
+.atom { position: relative; min-width: 76px; height: 84px; padding: 0 10px; border-radius: 9px; border: 1.5px solid var(--line);
         background: var(--panel); color: var(--ink); display: flex; flex-direction: column; align-items: center;
         justify-content: center; gap: 4px; cursor: pointer; font: inherit; }
 .atom:disabled { cursor: default; }
 .atom:not(:disabled):hover { filter: brightness(1.2); }
-.atom .an { position: absolute; top: 6px; left: 7px; font: 600 10px/1 var(--font-mono); opacity: .75; }
+.atom .an { font: 600 11px/1 var(--font-mono); opacity: .8; white-space: nowrap; }
 .atom .az { font: 700 27px/1 var(--font-display); }
 .atom .al { font: 700 9px/1 var(--font-body); letter-spacing: .08em; text-transform: uppercase; }
 .atom.locked { border-style: dashed; color: #5d626d; background: repeating-linear-gradient(135deg, #0b0c0f 0 6px, #0f1115 6px 12px); }
@@ -1268,7 +1271,7 @@ const sched = {
       const key = new Map([...app.pz.keys()].map(id => [id, shuffleKey(id)]));
       app.pzOrder = { day, list: [...app.pz.keys()].sort((a, b) => key.get(a) - key.get(b)) };
     }
-    return app.pzOrder.list.filter(id => !st.puzzles[id] && this.pzInRange(id)
+    return app.pzOrder.list.filter(id => !st.puzzles[id] && !app.pzFailed.has(id) && this.pzInRange(id)
       && (app.pzCruxes.get(id) || []).some(([, cid]) => { const g = app.groupOf.get(cid); return g && !st.groups[g.sig] && !st.suspended[g.sig]; }));
   },
   newPuzzlesLeft() {
@@ -1276,7 +1279,7 @@ const sched = {
   },
   /* For a group that's due: a puzzle in range with one of its cruxes, the one you did longest ago. */
   puzzleFor(g, avoid) {
-    const st = app.state, list = (app.pzOfGroup.get(g.sig) || []).filter(id => this.pzInRange(id));
+    const st = app.state, list = (app.pzOfGroup.get(g.sig) || []).filter(id => this.pzInRange(id) && !app.pzFailed.has(id));
     if (!list.length) return null;
     const when = id => (st.puzzles[id] && st.puzzles[id].last) || 0;
     return list.sort((a, b) => (a === avoid) - (b === avoid) || when(a) - when(b) || shuffleKey(a) - shuffleKey(b))[0];
@@ -1570,6 +1573,7 @@ boardEl.addEventListener("pointercancel", ev => { if (drag) { drag.ghost.remove(
 /* ------------------------------------------------------------------ puzzle */
 const $ = id => document.getElementById(id);
 const app = {
+  pzFailed: new Set(),    // whole puzzles that couldn't be downloaded this time: skipped
   deck: null, state: null, byId: new Map(), groupOf: new Map(), pzById: new Map(), pz: new Map(), pzCruxes: new Map(), pzOfGroup: new Map(),
   cur: null, timer: null, playTimer: null, ahead: false, sessionDone: 0, sessionOk: 0,
   view: null
@@ -1716,7 +1720,8 @@ function setActions(stage) {
  * first, until you go back to regular puzzles (the big button; the smaller one: another with the group).
  */
 function focusItems(g) {
-  if (wholeMode() && (app.pzOfGroup.get(g.sig) || []).length) return { whole: true, ids: app.pzOfGroup.get(g.sig) };
+  const pz = (app.pzOfGroup.get(g.sig) || []).filter(id => !app.pzFailed.has(id));
+  if (wholeMode() && pz.length) return { whole: true, ids: pz };
   return { whole: false, ids: g.members };
 }
 function focusLeft(g, f) { return focusItems(g).ids.filter(id => !f.seen.has(id)).length; }
@@ -1753,6 +1758,19 @@ function nextPuzzle() {
   if (nx.pid) startWhenLoaded(nx.group || null, nx.pid, true);
   else startWhenLoaded(nx.group, nx.crux);
 }
+/* After a reload: the puzzle this tab was in the middle of (and the group you were practising), if any. */
+function resumeOrNext() {
+  let r = null;
+  try { r = JSON.parse(sessionStorage.getItem(PAGE_KEY + "cur") || "null"); } catch (e) {}
+  const g = r && r.g ? app.groupBySig.get(r.g) || null : null;
+  const ok = r && r.whole === wholeMode() && (r.whole ? app.pz.has(r.id) && !app.pzFailed.has(r.id)
+                                                   : !!g && (app.byId.has(r.id) || deckLoad.chunkOf.has(r.id)));
+  if (!ok) return nextPuzzle();
+  if (r.f && app.groupBySig.get(r.f)) app.focus = { sig: r.f, seen: new Set([r.id]) };
+  updateCounts();
+  $("done").hidden = true;
+  startWhenLoaded(g, r.id, r.whole);
+}
 /* Starts a puzzle (a crux, or with whole, a whole lichess puzzle), once its part of the deck is in
    (on the website it may still be downloading). */
 function startWhenLoaded(group, id, whole = false) {
@@ -1764,8 +1782,17 @@ function startWhenLoaded(group, id, whole = false) {
   deckLoad.need(id).then(() => {
     if (app.waiting !== ticket) return;                 // something else started meanwhile
     app.waiting = null;
-    if (get()) go(get());
-    else $("prompt").textContent = "This puzzle couldn't be downloaded. Check your connection and reload.";
+    if (get()) return go(get());
+    if (whole) {
+      // A whole puzzle that can't be downloaded (offline before it was saved): leave it out for now, on to another.
+      const k = deckLoad.chunkOf.get(id);                // and the rest of its download part
+      for (const [x, kk] of deckLoad.chunkOf) if (kk === k && app.pz.has(x)) app.pzFailed.add(x);
+      app.pzFailed.add(id);
+      showNotice("<b>Some puzzles couldn't be downloaded</b> (you seem to be offline): they're skipped until you reload with a connection.");
+      return app.focus ? focusNext() : nextPuzzle();
+    }
+    $("prompt").textContent = "This puzzle couldn't be downloaded. Check your connection and reload.";
+    setActions("after");                                // Next: on to another one
   });
 }
 /* A whole lichess puzzle, in the form a crux has: from after the opponent's first move, your solution to its end. */
@@ -1813,6 +1840,9 @@ function startPuzzle(group, c, whole) {
   app.waiting = null;
   const s = group ? sched.gs(group.sig) : null;
   const stateName = !s || s.status === "learning" ? "new" : s.status;
+  // Remembered for this tab: a reload (an accidental swipe, say) comes back to this puzzle, not a new one.
+  try { sessionStorage.setItem(PAGE_KEY + "cur", JSON.stringify({ id: c.id, whole: !!whole, g: group ? group.sig : null,
+                                                                 f: app.focus ? app.focus.sig : null })); } catch (e) {}
   // A whole puzzle: every one of your moves to its end. A crux on its own: one move, the one that matters.
   app.cur = { group, c, whole: whole || null, idx: 0, last: whole ? Math.max(0, whole.u.length - 1) : 0,
               positions: positionsOf(c.fen, c.t.u), finished: false, ok: null, stateName };
@@ -1931,6 +1961,7 @@ function setTempting(cur) {
 function finish(ok, tempt, played) {
   const cur = app.cur;
   if (!cur || cur.finished) return;
+  try { sessionStorage.removeItem(PAGE_KEY + "cur"); } catch (e) {}   // done: a reload goes on to the next one
   if (cur.whole && !ok && cur.failAt === undefined) {
     cur.failAt = cur.idx + (cur.idx % 2);             // Show answer (between moves: your next one)
     setTempting(cur);
@@ -2067,13 +2098,14 @@ function renderAtoms(cur, pop = new Set(), shake = new Set()) {
     head = `<span class="gain${got ? "" : " zero"}">+${got}</span><span class="lead">${got === 1 ? "group" : "groups"} acquired</span>` + bits.join("");
   }
   const tiles = list.map(a => {
-    const t = state(a), locked = t === "locked", num = a.g.num + 1, move = a.ply / 2 + 1, s = sched.gs(a.g.sig);
+    const t = state(a), locked = t === "locked", num = a.g.num + 1, s = sched.gs(a.g.sig);
+    const move = (cur.positions[a.ply + 1] || {}).label || `your move ${a.ply / 2 + 1}`;     // e.g. 40. Rxb2
     const back = (t === "new" || t === "review") && res && s && s.due > now ? `; back in ${hist.dur(s.due - now)}` : "";
     const cls = `atom ${t}${pop.has(a.g.sig) ? " pop" : ""}${shake.has(a.g.sig) ? " shake" : ""}`;
     return locked
       ? `<button type="button" class="${cls}" disabled title="A crux group: play its move to acquire it"><span class="az">?</span><span class="al">Locked</span></button>`
-      : `<button type="button" class="${cls}" data-g="${a.g.num}" title="Group ${num}, your move ${move}: ${ATOM_TITLE[t]}${back}">`
-        + `<span class="an">M${move}</span><span class="az">${num}</span><span class="al">${ATOM_LABEL[t]}</span></button>`;
+      : `<button type="button" class="${cls}" data-g="${a.g.num}" title="Group ${num}, ${escapeHtml(move)}: ${ATOM_TITLE[t]}${back}">`
+        + `<span class="an">${escapeHtml(move)}</span><span class="az">${num}</span><span class="al">${ATOM_LABEL[t]}</span></button>`;
   }).join("");
   el.innerHTML = `<div class="atomhead">${head}</div><div class="atomrow">${tiles}</div>`;
   el.hidden = false;
@@ -3171,6 +3203,9 @@ const sync = {
       }
       const mine = S.stamps[k] || 0;
       if (t < mine || (t === mine && dev <= this.conf.device)) continue;
+      // Whole puzzles done and days practised are never removed: an empty one comes from an older version of
+      // the page (on another device) that doesn't know these records, so it would wipe them. Ignore it.
+      if (v === null && (k.startsWith("p:") || k.startsWith("y:"))) continue;
       this.apply(st, k, v);
       S.stamps[k] = t;
       delete S.dirty[k];
@@ -3240,7 +3275,7 @@ const sync = {
     if (!this.conf.cursor) return;
     const st = app.state, S = st.sync, recs = [];
     for (const k of Object.keys(S.stamps)) recs.push([k, this.value(st, k), S.stamps[k]]);
-    for (const [d, v] of Object.entries(S.days)) recs.push(["d:" + d, { date: v.date, newDone: v.newDone, reviews: v.reviews }, v.t]);
+    for (const [d, v] of Object.entries(S.days)) recs.push(["d:" + d, { date: v.date, newDone: v.newDone, newPuzzles: v.newPuzzles || 0, reviews: v.reviews }, v.t]);
     const blob = await this.seal({ v: 1, dev: "snapshot", recs });
     await this.api("compact", { upto: this.conf.cursor, parts: this.parts(blob) });
   },
@@ -3646,7 +3681,7 @@ async function start() {
   // The first sync first (a few seconds at most): updates seen on another device then count here too.
   const firstSync = sync.on() ? Promise.race([sync.run().catch(() => {}), new Promise(r => setTimeout(r, 5000))]) : null;
   engine.on = !!app.state.settings.engine;
-  nextPuzzle();
+  resumeOrNext();
   if (deckLoad.fetchChunk) deckLoad.pump();          // the rest of the puzzles, after the first one's
   setTimeout(async () => { if (firstSync) await firstSync; tour.auto(); }, 1100);   // after the opening move has played
 }
