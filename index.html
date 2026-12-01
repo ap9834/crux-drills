@@ -1687,10 +1687,11 @@ function updateCounts() {
   document.querySelector(".counts .new").title = whole ? "New puzzles you can still start today" : "New groups you can still start today";
   document.querySelector(".counts .due").title = whole ? "Groups to review now (each comes back in a puzzle that has it)" : "Groups to review now";
   $("session").textContent = app.sessionDone ? `This session: ${app.sessionOk} of ${app.sessionDone} solved` : "";
-  const engKey = (engine.available() ? " · <kbd>E</kbd> Stockfish" : "") + (app.focus ? " · <kbd>G</kbd> another with the group" : "");
+  const drill = app.focus && app.focus.drill;
+  const engKey = (engine.available() ? " · <kbd>E</kbd> Stockfish" : "") + (app.focus ? ` · <kbd>G</kbd> ${drill ? "stop drilling" : "another with the group"}` : "");
   $("keys").innerHTML = cards()
     ? "<span><kbd>A</kbd> show answer · <kbd>Y</kbd> had it · <kbd>N</kbd> missed it · <kbd>←</kbd><kbd>→</kbd> step</span><span><kbd>H</kbd> history · <kbd>P</kbd> progress · <kbd>S</kbd> settings" + engKey + "</span>"
-    : `<span><kbd>A</kbd> show answer · <kbd>Enter</kbd> ${app.focus ? "back to regular" : "next"} · <kbd>←</kbd><kbd>→</kbd> step</span>`
+    : `<span><kbd>A</kbd> show answer · <kbd>Enter</kbd> ${drill ? "next crux" : app.focus ? "back to regular" : "next"} · <kbd>←</kbd><kbd>→</kbd> step</span>`
     + "<span><kbd>H</kbd> history · <kbd>P</kbd> progress · <kbd>S</kbd> settings" + engKey + "</span>";
 }
 function setVerdict(cls, title, text) {
@@ -1705,14 +1706,29 @@ function setActions(stage) {
   $("btnHad").hidden = $("btnMissed").hidden = stage !== "judge";
   $("btnBack").hidden = $("btnFwd").hidden = $("btnCopyFenM").hidden = stage !== "after" && stage !== "judge";
   // Practising one group: Next goes back to regular puzzles; the smaller button, another puzzle with the group.
+  // Drilling one: Next is the next crux; the smaller button stops the drill.
   const f = app.focus, g = f && app.groupBySig.get(f.sig);
   $("focusRow").hidden = stage !== "after" || !g;
-  if (stage === "after" && g) {
+  if (stage === "after" && g && f.drill) {
+    if (!app.timer) $("btnNext").textContent = "Next crux";
+    $("btnGroupMore").textContent = "Stop drilling";
+  } else if (stage === "after" && g) {
     $("btnNext").textContent = "Back to regular puzzles";
     const left = focusLeft(g, f);
     $("btnGroupMore").textContent = `Another with group ${g.num + 1}` + (left ? ` (${left} not seen)` : "");
   }
   renderFocus();
+}
+/* The big button after a puzzle (and Enter): on to the next crux in a drill; otherwise back to regular puzzles. */
+function primaryNext() {
+  if (app.focus && app.focus.drill) return focusNext();
+  endFocus();
+  nextPuzzle();
+}
+/* The smaller one (G): another puzzle with the group; in a drill, stop it. */
+function secondaryNext() {
+  if (app.focus && app.focus.drill) { endFocus(); return nextPuzzle(); }
+  focusNext();
 }
 /*
  * Practising one group (Progress › Practise this group now): its puzzles - the whole puzzles that hold
@@ -1720,13 +1736,14 @@ function setActions(stage) {
  * first, until you go back to regular puzzles (the big button; the smaller one: another with the group).
  */
 function focusItems(g) {
+  if (app.focus && app.focus.drill) return { whole: false, ids: g.members };      // a drill: its cruxes, one move each
   const pz = (app.pzOfGroup.get(g.sig) || []).filter(id => !app.pzFailed.has(id));
   if (wholeMode() && pz.length) return { whole: true, ids: pz };
   return { whole: false, ids: g.members };
 }
 function focusLeft(g, f) { return focusItems(g).ids.filter(id => !f.seen.has(id)).length; }
-function startFocus(g) {
-  app.focus = { sig: g.sig, seen: new Set() };
+function startFocus(g, drill = false) {
+  app.focus = { sig: g.sig, seen: new Set(), drill, n: 0, ok: 0 };
   updateCounts();
   focusNext();
 }
@@ -1746,7 +1763,11 @@ function endFocus() { if (app.focus) { app.focus = null; renderFocus(); updateCo
 function renderFocus() {
   const f = app.focus, g = f && app.groupBySig.get(f.sig);
   $("focusBar").hidden = !g;
-  if (g) $("focusText").innerHTML = `Practising <b>group ${g.num + 1}</b> only`;
+  if (g && f.drill) {
+    const left = focusLeft(g, f);
+    $("focusText").innerHTML = `Drilling <b>group ${g.num + 1}</b> · ${f.n ? `${f.ok} of ${f.n} right` : `${g.members.length} cruxes`}`
+      + (f.n && left ? ` · ${left} not seen` : "");
+  } else if (g) $("focusText").innerHTML = `Practising <b>group ${g.num + 1}</b> only`;
 }
 function stopTimers() { clearTimeout(app.timer); clearTimeout(app.playTimer); clearTimeout(app.introTimer); app.timer = app.playTimer = app.introTimer = null; $("btnNext").textContent = "Next puzzle"; }
 function nextPuzzle() {
@@ -1762,11 +1783,15 @@ function nextPuzzle() {
 function resumeOrNext() {
   let r = null;
   try { r = JSON.parse(sessionStorage.getItem(PAGE_KEY + "cur") || "null"); } catch (e) {}
+  if (r && r.done) {
+    if (r.f && app.groupBySig.get(r.f)) { app.focus = { sig: r.f, seen: new Set(), drill: !!r.d, n: 0, ok: 0 }; updateCounts(); return focusNext(); }
+    return nextPuzzle();
+  }
   const g = r && r.g ? app.groupBySig.get(r.g) || null : null;
-  const ok = r && r.whole === wholeMode() && (r.whole ? app.pz.has(r.id) && !app.pzFailed.has(r.id)
+  const ok = r && (r.whole === wholeMode() || (r.d && !r.whole)) && (r.whole ? app.pz.has(r.id) && !app.pzFailed.has(r.id)
                                                    : !!g && (app.byId.has(r.id) || deckLoad.chunkOf.has(r.id)));
   if (!ok) return nextPuzzle();
-  if (r.f && app.groupBySig.get(r.f)) app.focus = { sig: r.f, seen: new Set([r.id]) };
+  if (r.f && app.groupBySig.get(r.f)) app.focus = { sig: r.f, seen: new Set([r.id]), drill: !!r.d, n: 0, ok: 0 };
   updateCounts();
   $("done").hidden = true;
   startWhenLoaded(g, r.id, r.whole);
@@ -1842,7 +1867,7 @@ function startPuzzle(group, c, whole) {
   const stateName = !s || s.status === "learning" ? "new" : s.status;
   // Remembered for this tab: a reload (an accidental swipe, say) comes back to this puzzle, not a new one.
   try { sessionStorage.setItem(PAGE_KEY + "cur", JSON.stringify({ id: c.id, whole: !!whole, g: group ? group.sig : null,
-                                                                 f: app.focus ? app.focus.sig : null })); } catch (e) {}
+                                                                 f: app.focus ? app.focus.sig : null, d: !!(app.focus && app.focus.drill) })); } catch (e) {}
   // A whole puzzle: every one of your moves to its end. A crux on its own: one move, the one that matters.
   app.cur = { group, c, whole: whole || null, idx: 0, last: whole ? Math.max(0, whole.u.length - 1) : 0,
               positions: positionsOf(c.fen, c.t.u), finished: false, ok: null, stateName };
@@ -1961,7 +1986,9 @@ function setTempting(cur) {
 function finish(ok, tempt, played) {
   const cur = app.cur;
   if (!cur || cur.finished) return;
-  try { sessionStorage.removeItem(PAGE_KEY + "cur"); } catch (e) {}   // done: a reload goes on to the next one
+  // Done: a reload goes on to the next one (still in the group you're practising or drilling, if any).
+  try { sessionStorage.setItem(PAGE_KEY + "cur", JSON.stringify({ done: true, f: app.focus ? app.focus.sig : null,
+                                                                 d: !!(app.focus && app.focus.drill) })); } catch (e) {}
   if (cur.whole && !ok && cur.failAt === undefined) {
     cur.failAt = cur.idx + (cur.idx % 2);             // Show answer (between moves: your next one)
     setTempting(cur);
@@ -1991,16 +2018,21 @@ function finish(ok, tempt, played) {
   showLines(cur, ok ? cur.last + 1 : (cur.failAt || 0));
   if (!ok) autoplay(cur);
   $("btnNext").focus({ preventScroll: true });
-  if (ok && app.state.settings.auto && !app.focus) {
+  if (ok && app.focus && app.focus.drill) {               // a drill: straight on to the next crux
+    $("btnNext").textContent = "Next crux…";
+    app.timer = setTimeout(focusNext, 900);
+  } else if (ok && app.state.settings.auto && !app.focus) {
     $("btnNext").textContent = "Next puzzle…";
     app.timer = setTimeout(nextPuzzle, 1500);
   }
+  renderFocus();
 }
 function grade(ok, how) {
   const cur = app.cur;
   if (!cur || cur.graded) return;
   if (cur.whole) return gradeWhole(ok, how);
   cur.graded = true; cur.ok = ok;
+  if (app.focus && app.focus.drill) { app.focus.n++; if (ok) app.focus.ok++; }
   const before = hist.srs(app.state.groups[cur.group.sig], cur.group), now = Date.now();
   sched.grade(cur.group, cur.c.id, ok ? "good" : "again", now);
   hist.add(app.state, { t: now, id: cur.c.id, g: cur.group.sig, ok, how: how || (cards() ? (ok ? "had" : "missed") : ok ? "solved" : "answer"),
@@ -2140,6 +2172,7 @@ function judge(ok) {
   const cur = app.cur;
   if (!cur || !cur.finished || cur.graded || !cards()) return;
   grade(ok);
+  if (app.focus && app.focus.drill) return focusNext();
   if (app.focus) return setActions("after");
   nextPuzzle();
 }
@@ -2264,8 +2297,8 @@ function showAnswer() { if (app.cur && !app.cur.finished) finish(false); }
 $("btnShow").addEventListener("click", showAnswer);
 $("btnBack").addEventListener("click", () => step(-1));
 $("btnFwd").addEventListener("click", () => step(1));
-$("btnNext").addEventListener("click", () => { endFocus(); nextPuzzle(); });
-$("btnGroupMore").addEventListener("click", focusNext);
+$("btnNext").addEventListener("click", primaryNext);
+$("btnGroupMore").addEventListener("click", secondaryNext);
 $("btnFocusExit").addEventListener("click", () => { endFocus(); if (!app.cur || app.cur.finished) nextPuzzle(); });
 $("btnHad").addEventListener("click", () => judge(true));
 $("btnMissed").addEventListener("click", () => judge(false));
@@ -2277,7 +2310,7 @@ document.addEventListener("keydown", ev => {
   const k = ev.key, lower = k.toLowerCase(), cur = app.cur;
   if (k === "Enter" || k === " ") {
     if (cur && !cur.finished && cards()) { ev.preventDefault(); showAnswer(); }
-    else if (!$("btnNext").hidden) { ev.preventDefault(); endFocus(); nextPuzzle(); }
+    else if (!$("btnNext").hidden) { ev.preventDefault(); primaryNext(); }
     return;
   }
   if (k === "ArrowRight") { step(1); ev.preventDefault(); return; }
@@ -2290,7 +2323,7 @@ document.addEventListener("keydown", ev => {
   else if (lower === "n") judge(false);
   else if (lower === "p") openProgress();
   else if (lower === "h") openHistory();
-  else if (lower === "g" && !$("focusRow").hidden) focusNext();
+  else if (lower === "g" && !$("focusRow").hidden) secondaryNext();
   else if (lower === "e" && !$("engineBox").hidden) setEngine(!engine.on);
 });
 
@@ -2716,11 +2749,12 @@ function showGroupDetail(g) {
   const state = { new: wholeMode() ? `Not acquired yet: ${(app.pzOfGroup.get(g.sig) || []).length} puzzles have it` : "New: starts with its primers", learning: `Learning (${s ? s.step : 0} of ${Math.max(1, Math.min(sched.P().learnN, g.members.length))} solved)`,
                   relearn: "Relearning after a miss", review: `Learned: reviewed every ${s ? s.interval : 1} day${s && s.interval === 1 ? "" : "s"}` }[st.status];
   const parts = [`<h3>Group ${g.num + 1}</h3>`, `<p>${state}${s && st.status !== "new" ? ` · next ${whenText(s.due)}` : ""}</p>`,
-    `<p>${g.members.length} puzzles, ${st.seenPuzzles} of them seen · ${st.n ? `solved ${st.ok} of ${st.n} tries` : "not tried yet"}</p>`];
+    `<p>${g.members.length} ${wholeMode() ? "cruxes" : "puzzles"}, ${st.seenPuzzles} of them seen · ${st.n ? `solved ${st.ok} of ${st.n} tries` : "not tried yet"}</p>`];
   if (s && s.carried) parts.push(`<p class="hint">Its puzzles were in other groups before: their progress carried over.</p>`);
   const susp = !!app.state.suspended[g.sig];
   if (susp) parts.push(`<p class="hint">Suspended: it doesn't come up in practice.</p>`);
   parts.push(`<div class="row"><button class="btn primary" type="button" id="btnPractiseGroup">Practise this group now</button>`
+    + `<button class="btn" type="button" id="btnDrillGroup" title="Only its cruxes, one move each, straight on to the next">Drill its cruxes</button>`
     + `<button class="btn" type="button" id="btnSuspend" title="Leave this group out of practice, or bring it back">${susp ? "Unsuspend" : "Suspend"}</button>`
     + `<button class="btn danger" type="button" id="btnResetGroup" title="Forget your progress on this group: it starts again as new">Reset</button></div>`);
   $("progDetail").innerHTML = parts.join("");
@@ -2734,6 +2768,7 @@ function showGroupDetail(g) {
     for (const id of g.members) { delete app.state.cruxes[id]; delete app.state.seen[id]; }
     store.save(app.state); updateCounts(); renderProgress();
   });
+  $("btnDrillGroup").addEventListener("click", () => { $("dlgProgress").close(); startFocus(g, true); });
   $("btnPractiseGroup").addEventListener("click", () => {
     $("dlgProgress").close();
     startFocus(g);
