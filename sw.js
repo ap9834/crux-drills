@@ -1,9 +1,9 @@
-// Crux Drills offline support (written by publish_site.py). Version: ca64138e94cf
-const SHELL = "crux-shell-ca64138e94cf";            // this version's page and index
+// Crux Drills offline support (written by publish_site.py). Version: 0330a7539369
+const SHELL = "crux-shell-0330a7539369";            // this version's page and index
 const DECK = "crux-deck";                           // puzzle chunks: never change, shared by versions
 const ENGINE_CACHE = "crux-engine-19.0.1";      // Stockfish
 const SHELL_FILES = ["index.html", "deck/index.json", "manifest.webmanifest", "favicon.ico", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"];
-const CHUNKS = ["deck/c000-b07f9470b1.json", "deck/c001-10d245ea7e.json", "deck/c002-1f1e5c28cb.json", "deck/c003-732bd520e3.json", "deck/c004-0bcd5a7f5e.json", "deck/c005-0f4d90b041.json", "deck/c006-c8834a4952.json", "deck/c007-1b601e8c9e.json", "deck/c008-5c658a090a.json", "deck/c009-21e615eb79.json", "deck/c010-90984f1014.json", "deck/c011-45544a4db0.json", "deck/c012-383e9b4827.json", "deck/c013-48929256c8.json", "deck/c014-39ebbc7274.json", "deck/c015-672a36b3bb.json", "deck/c016-deab993f54.json", "deck/c017-0d8d405db8.json", "deck/c018-7ce8a3c9ae.json", "deck/c019-cd97803c50.json", "deck/c020-9693fffcf9.json", "deck/c021-75c22ea81d.json", "deck/c022-b48fffbf6a.json", "deck/c023-e550e52290.json", "deck/c024-15e93fd809.json", "deck/c025-b53218438a.json", "deck/c026-f91ba336bf.json", "deck/c027-aa0d2e9fbd.json", "deck/c028-f45a50b002.json", "deck/c029-c00eaca8a9.json", "deck/c030-383ddd7bb0.json", "deck/c031-16eebdf31e.json", "deck/c032-0f255649c3.json", "deck/c033-0b41d7009a.json", "deck/c034-d9696d385f.json", "deck/c035-caa90f0dff.json"];
+const CHUNKS = ["deck/c000-9e474c07a9.json", "deck/c001-9872921677.json", "deck/c002-4682fdc053.json", "deck/c003-025692be75.json", "deck/c004-29afc1d7e9.json", "deck/c005-16b78efb7c.json", "deck/c006-7ab8490ae5.json", "deck/c007-5c5eb11a23.json", "deck/c008-7b13ad70b9.json", "deck/c009-84cc0eaa55.json", "deck/c010-8619257a17.json", "deck/c011-e6db79f621.json", "deck/c012-e6f31a5812.json", "deck/c013-fc0560e6a2.json", "deck/c014-3e33b2dfa8.json", "deck/c015-9137fd0ec2.json", "deck/c016-39c3b29636.json", "deck/c017-64092ee8bb.json", "deck/c018-f32b3392a2.json", "deck/c019-ebbc67e886.json", "deck/c020-7a4f4732bc.json", "deck/c021-5cf021d435.json", "deck/c022-6ac184b1b5.json", "deck/c023-294fe8e4ae.json", "deck/c024-d0b9bde8d1.json", "deck/c025-0cf3bb899c.json", "deck/c026-8ccb52b89d.json", "deck/c027-0fab22d49b.json", "deck/c028-3f5c03d6b5.json", "deck/c029-fdd228495f.json", "deck/c030-7b06a27bf4.json", "deck/c031-8bf15aaf2d.json", "deck/c032-6bfc8ed30a.json", "deck/c033-bd0402e15e.json", "deck/c034-b74c5e1d14.json", "deck/c035-2f1245e652.json", "deck/p000-692aecf3e6.json", "deck/p001-5be544eb82.json", "deck/p002-47f35b25ec.json", "deck/p003-0cf0b242c3.json", "deck/p004-5c76b59b5d.json", "deck/p005-b4c7a4c5b6.json", "deck/p006-d733592d80.json", "deck/p007-da163305a8.json", "deck/p008-dc892aa9da.json", "deck/p009-fb04ebc9a3.json", "deck/p010-28dd9674b3.json", "deck/p011-3c3e84f450.json", "deck/p012-86b849a1fd.json"];
 const ENGINE_FILES = ["engine/stockfish-19-lite-single.js", "engine/stockfish-19-lite-single.wasm"];
 const scope = () => new URL(self.registration.scope);
 const abs = f => new URL(f, scope()).href;
@@ -44,7 +44,7 @@ self.addEventListener("fetch", ev => {
   const root = scope().pathname;
   if (!url.pathname.startsWith(root)) return;
   let rel = url.pathname.slice(root.length);
-  const cacheName = rel.startsWith("engine/") ? ENGINE_CACHE : rel.startsWith("deck/c") ? DECK
+  const cacheName = rel.startsWith("engine/") ? ENGINE_CACHE : (rel.startsWith("deck/c") || rel.startsWith("deck/p")) ? DECK
                   : (rel === "" || req.mode === "navigate") ? SHELL : SHELL_FILES.includes(rel) ? SHELL : null;
   if (!cacheName) return;
   if (cacheName === SHELL && (rel === "" || req.mode === "navigate")) rel = "index.html";

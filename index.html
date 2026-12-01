@@ -404,7 +404,9 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
 <dialog id="dlgSettings">
   <form class="dlg" method="dialog">
     <h2>Settings</h2>
-    <div class="opt"><label for="optMode">How you solve<small>Flashcards: solve it in your head, show the answer, then say if you had it.</small></label>
+    <div class="opt" id="rowPractice"><label for="optPractice">Practise<small>Whole lichess puzzles, or only their cruxes, one move each.</small></label>
+      <select id="optPractice"><option value="puzzles">Whole puzzles</option><option value="cruxes">Cruxes only</option></select></div>
+    <div class="opt" id="rowMode"><label for="optMode">How you solve<small>Flashcards: solve it in your head, show the answer, then say if you had it.</small></label>
       <select id="optMode"><option value="play">Play the moves</option><option value="cards">Flashcards</option></select></div>
     <div class="opt" id="rowAuto"><label for="optAuto">Next puzzle automatically<small>After a solve, the next puzzle starts on its own.</small></label><input class="switch" type="checkbox" id="optAuto"></div>
     <div class="opt" id="rowRating"><label>Rating<small id="ratingInfo"></small></label><b class="rval" id="ratingVal"></b>
@@ -417,7 +419,7 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
     <div class="opt" id="rowMainLine"><label for="optMainLine">Main line only<small>Only puzzles on the lichess puzzle's own line, not side lines where the opponent defends differently.</small></label><input class="switch" type="checkbox" id="optMainLine"></div>
     <div class="opt"><label for="optHistMax">History keeps<small>The last puzzles you did, with how each one went.</small></label>
       <select id="optHistMax"></select></div>
-    <div class="opt"><label for="optNew">New groups per day</label><input type="number" id="optNew" min="0" max="200" step="1"></div>
+    <div class="opt"><label for="optNew" id="lblNew">New groups per day</label><input type="number" id="optNew" min="0" max="200" step="1"></div>
     <div class="opt"><label for="optRevMax">Reviews per day<small>0 = no limit.</small></label><input type="number" id="optRevMax" min="0" max="9999" step="1"></div>
     <div class="opt"><label for="optLearnN">Solves to learn a missed group<small>Solve a new group's first puzzle and it's learned at once.</small></label><input type="number" id="optLearnN" min="1" max="6" step="1"></div>
     <div class="opt"><label for="optSpacing">Time between reviews<small>Applies to every group from its next review.</small></label>
@@ -692,6 +694,11 @@ const deckLoad = {
     if (r.length > 13) c.pr = r[13];            // the crux has its own rating (r); pr: its puzzle's
     return c;
   },
+  // A whole lichess puzzle: [id, rating, themes, position before the opponent's first move, that move,
+  // your solution moves, [[half-move of each crux in a group, its id], ...]]
+  expandPuzzle(r) {
+    return { id: r[0], r: r[1], th: r[2].map(i => this.themes[i]), pf: r[3], lm: r[4], u: r[5], k: r[6] };
+  },
   async json(url, keep) {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`${url}: ${res.status}`);
@@ -705,21 +712,25 @@ const deckLoad = {
     const t0 = Date.now();
     const idx = await this.json(url, false);
     this.themes = idx.themes || [];
-    this.chunks = idx.chunks;
-    this.total = idx.chunks.length;
+    this.chunks = idx.chunks; this.pchunks = idx.pchunks || [];
+    const nC = idx.chunks.length, all = idx.chunks.concat(idx.pchunks || []);   // crux chunks, then whole-puzzle chunks
+    this.total = all.length;
     idx.groups.forEach(g => { (g.mc || []).forEach((k, i) => this.chunkOf.set(g.members[i], k)); delete g.mc; });
-    const deck = { name: idx.name, source: idx.source, groups: idx.groups, cruxes: [] };
+    const pzi = idx.puzzles || { id: [], c: [], r: [] };
+    pzi.id.forEach((id, i) => this.chunkOf.set(id, nC + pzi.c[i]));
+    const deck = { name: idx.name, source: idx.source, groups: idx.groups, cruxes: [], pzIndex: pzi };
     // Fetched a few at a time, so the one the first puzzle needs (need() moves it to the front)
     // isn't slowed down by all the others on a slow connection.
     const settle = [];
-    this.done = idx.chunks.map((f, k) => new Promise((ok, fail) => { settle[k] = { ok, fail }; }));
-    this.queue = idx.chunks.map((f, k) => k);
+    this.done = all.map((f, k) => new Promise((ok, fail) => { settle[k] = { ok, fail }; }));
+    this.queue = all.map((f, k) => k);
     this.running = 0;
     this.limit = navigator.serviceWorker && navigator.serviceWorker.controller ? 8 : 3;
     this.fetchChunk = k => {
       this.running++;
-      this.json(new URL(idx.chunks[k], location.href).href, true).then(body => {
-        for (const r of body.rows) {
+      this.json(new URL(all[k], location.href).href, true).then(body => {
+        if (k >= nC) for (const r of body.rows) { const p = this.expandPuzzle(r); app.pzById.set(p.id, p); }
+        else for (const r of body.rows) {
           const c = this.expand(r);
           deck.cruxes.push(c);
           app.byId.set(c.id, c);
@@ -861,7 +872,7 @@ const DEFAULT_SRS = {
 };
 /* Settings you can change: how you solve, auto-next, and four schedule knobs. The rest of DEFAULT_SRS is fixed. */
 const HISTORY_SIZES = [25, 50, 100, 250, 500, 1000];
-const DEFAULT_SETTINGS = { v: 3, historyMax: 100, mode: "play", auto: false, engine: false, newPerDay: 20, rating: { lo: 600, hi: 3000 }, mainLine: false, srs: { ...DEFAULT_SRS } };
+const DEFAULT_SETTINGS = { v: 3, historyMax: 100, practice: "puzzles", mode: "play", auto: false, engine: false, newPerDay: 20, rating: { lo: 600, hi: 3000 }, mainLine: false, srs: { ...DEFAULT_SRS } };
 function normalizeSettings(st) {
   const old = st.settings || {}, srs = old.srs || {};
   const pick = (k, d) => (typeof srs[k] === "number" && isFinite(srs[k]) ? srs[k] : d);
@@ -871,6 +882,8 @@ function normalizeSettings(st) {
   const learnN = was(srs.learnN, 3) ? DEFAULT_SRS.learnN : pick("learnN", DEFAULT_SRS.learnN);
   st.settings = {
     v: 3,
+    // What you practise: whole lichess puzzles (acquiring the groups of their cruxes), or single cruxes, one move each
+    practice: old.practice === "cruxes" ? "cruxes" : "puzzles",
     mode: old.mode === "cards" ? "cards" : "play",
     auto: !!old.auto,
     engine: !!old.engine,
@@ -887,6 +900,7 @@ function normalizeSettings(st) {
   st.suspended = st.suspended || {};
   st.news = st.news && typeof st.news === "object" ? st.news : {};   // tour and update pieces seen (synced)
   st.history = st.history && typeof st.history === "object" ? st.history : {};   // puzzles done, by entry id (synced)
+  st.puzzles = st.puzzles && typeof st.puzzles === "object" ? st.puzzles : {};   // whole puzzles done (synced)
   return st;
 }
 const store = {
@@ -1065,7 +1079,7 @@ function openSaveDialog() {
 const DAY = 86400000, MIN = 60000;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 function freshState() { return { settings: { ...DEFAULT_SETTINGS, srs: { ...DEFAULT_SRS } }, groups: {}, seen: {}, cruxes: {}, suspended: {}, news: {}, history: {},
-                                  daily: { date: today(), newDone: 0, reviews: 0 } }; }
+                                  puzzles: {}, daily: { date: today(), newDone: 0, newPuzzles: 0, reviews: 0 } }; }
 
 /*
  * Progress belongs to groups (their schedule), and every puzzle also keeps its own history
@@ -1122,7 +1136,7 @@ function shuffleKey(sig) { let h = 2166136261; for (const ch of sig + today()) {
 
 const sched = {
   P() { return app.state.settings.srs; },
-  daily() { const st = app.state; if (st.daily.date !== today()) st.daily = { date: today(), newDone: 0, reviews: 0, sinceReview: 0 }; return st.daily; },
+  daily() { const st = app.state; if (st.daily.date !== today()) st.daily = { date: today(), newDone: 0, newPuzzles: 0, reviews: 0, sinceReview: 0 }; return st.daily; },
   gs(sig) { return app.state.groups[sig] || null; },
   active(g) { return !app.state.suspended[g.sig] && membersInRange(g).length > 0; },
   /* Groups you're learning or relearning whose next step is due: not limited per day. */
@@ -1148,6 +1162,11 @@ const sched = {
   },
   counts(now = Date.now()) {
     const d = this.daily();
+    if (wholeMode()) return {
+      due: this.dueList(now).length,
+      newLeft: Math.min(this.newPuzzlesLeft(), this.newPuzzles().length),
+      learned: app.deck.groups.filter(g => { const s = this.gs(g.sig); return s && s.status !== "new"; }).length   // acquired
+    };
     return {
       due: this.dueList(now).length,
       newLeft: Math.min(Math.max(0, app.state.settings.newPerDay - d.newDone - sync.othersToday().newDone), this.newList().length),
@@ -1156,6 +1175,7 @@ const sched = {
   },
   /* The next group to practise and which of its puzzles to show. */
   next(now = Date.now(), ahead = false) {
+    if (wholeMode()) return this.nextWhole(now, ahead);
     const steps = this.stepsDue(now), reviews = this.reviewsDue(now).slice(0, this.reviewsLeft());
     const fresh = this.counts(now).newLeft > 0 ? this.newList() : [];
     const d = this.daily();
@@ -1164,16 +1184,88 @@ const sched = {
     let g = steps[0] || null;
     if (!g && fresh.length && reviews.length) g = (d.sinceReview || 0) >= this.P().newRatio ? reviews[0] : fresh[0];
     if (!g) g = fresh[0] || reviews[0] || null;
-    if (!g) {                                       // learn ahead: steps due soon
-      g = app.deck.groups.filter(x => { const s = this.gs(x.sig); return s && this.active(x) && (s.status === "learning" || s.status === "relearn") && s.due <= now + this.P().ahead * MIN; })
-        .sort((a, b) => this.gs(a.sig).due - this.gs(b.sig).due)[0] || null;
-    }
+    if (!g) g = this.soon(now, ahead);
+    if (!g) return null;
+    return { group: g, crux: this.pickCrux(g) };
+  },
+  /* With nothing due: a group you're learning that's due soon; with Practise ahead, the next due of all. */
+  soon(now, ahead) {
+    let g = app.deck.groups.filter(x => { const s = this.gs(x.sig); return s && this.active(x) && (s.status === "learning" || s.status === "relearn") && s.due <= now + this.P().ahead * MIN; })
+      .sort((a, b) => this.gs(a.sig).due - this.gs(b.sig).due)[0] || null;
     if (!g && ahead) {
       g = app.deck.groups.filter(x => this.gs(x.sig) && this.active(x) && this.gs(x.sig).status !== "new")
         .sort((a, b) => this.gs(a.sig).due - this.gs(b.sig).due)[0] || null;
     }
+    return g;
+  },
+
+  /* ---- Whole puzzles (the default practice): you solve lichess puzzles, and every crux you get right
+     acquires its group (you know it). A group that's due comes back as a puzzle holding one of its cruxes. */
+  pzInRange(pid) { const { lo, hi } = ratingRange(), r = app.pz.get(pid); return r === undefined || ((!lo || r >= lo) && (!hi || r <= hi)); },
+  /* Puzzles you haven't done, in range, with a crux group you haven't acquired: in an order shuffled daily. */
+  newPuzzles() {
+    const st = app.state, day = today();
+    if (!app.pzOrder || app.pzOrder.day !== day) {
+      const key = new Map([...app.pz.keys()].map(id => [id, shuffleKey(id)]));
+      app.pzOrder = { day, list: [...app.pz.keys()].sort((a, b) => key.get(a) - key.get(b)) };
+    }
+    return app.pzOrder.list.filter(id => !st.puzzles[id] && this.pzInRange(id)
+      && (app.pzCruxes.get(id) || []).some(([, cid]) => { const g = app.groupOf.get(cid); return g && !st.groups[g.sig] && !st.suspended[g.sig]; }));
+  },
+  newPuzzlesLeft() {
+    return Math.max(0, app.state.settings.newPerDay - (this.daily().newPuzzles || 0) - sync.othersToday().newPuzzles);
+  },
+  /* For a group that's due: a puzzle in range with one of its cruxes, the one you did longest ago. */
+  puzzleFor(g, avoid) {
+    const st = app.state, list = (app.pzOfGroup.get(g.sig) || []).filter(id => this.pzInRange(id));
+    if (!list.length) return null;
+    const when = id => (st.puzzles[id] && st.puzzles[id].last) || 0;
+    return list.sort((a, b) => (a === avoid) - (b === avoid) || when(a) - when(b) || shuffleKey(a) - shuffleKey(b))[0];
+  },
+  /* What's next: {pid} a new puzzle, {pid, group} a puzzle for a due group, or {group, crux} for a due
+     group with no puzzle in range (then its crux on its own). */
+  nextWhole(now, ahead) {
+    const steps = this.stepsDue(now), reviews = this.reviewsDue(now).slice(0, this.reviewsLeft());
+    const fresh = this.newPuzzlesLeft() > 0 ? this.newPuzzles() : [];
+    const d = this.daily(), last = app.cur && app.cur.whole ? app.cur.c.id : null;
+    // As with groups: what you're learning first; then new puzzles, with a due review after every newRatio of them.
+    let g = steps[0] || null, pid = null;
+    if (!g && fresh.length && reviews.length && (d.sinceReview || 0) >= this.P().newRatio) g = reviews[0];
+    if (!g && fresh.length) pid = fresh[0];
+    if (!g && !pid) g = reviews[0] || this.soon(now, ahead);
+    if (pid) return { pid };
     if (!g) return null;
-    return { group: g, crux: this.pickCrux(g) };
+    const p = this.puzzleFor(g, last);
+    return p ? { pid: p, group: g } : { group: g, crux: this.pickCrux(g) };
+  },
+  /* A crux's own history (every try, wherever it was). */
+  note(g, cid, ok, now) {
+    const st = app.state;
+    st.seen[cid] = now;
+    const h = st.cruxes[cid] || (st.cruxes[cid] = { n: 0, ok: 0 });
+    h.n++; if (ok) h.ok++; h.last = now; h.g = g.sig; h.lastOk = ok;
+  },
+  /* You played a crux's move in a whole puzzle: its group is acquired. New to you: learned at once and back
+     in a few days (as a first-time solve); learning, relearning or due: a good review; not due yet: as it was. */
+  acquire(g, cid, now) {
+    const st = app.state, P = this.P(), s = st.groups[g.sig];
+    if (!s) {
+      const iv = Math.max(1, Math.min(P.maxIv, Math.round(P.firstTry * P.mod / 100)));
+      st.groups[g.sig] = { status: "review", step: 0, interval: iv, ease: P.ease, due: now + iv * DAY, reps: 0, lapses: 0,
+                           firstTry: true, acquired: true, lastCrux: cid, last: now };
+      this.note(g, cid, true, now);
+      return "new";
+    }
+    if (s.status !== "review" || s.due <= now) { this.grade(g, cid, "good", now); return "review"; }
+    this.note(g, cid, true, now);
+    s.lastCrux = cid; s.last = now;
+    return "known";
+  },
+  /* You went wrong at a crux: an acquired group is missed (relearn); one you haven't acquired stays so. */
+  miss(g, cid, now) {
+    if (app.state.groups[g.sig]) { this.grade(g, cid, "again", now); return "lapse"; }
+    this.note(g, cid, false, now);
+    return "unknown";
   },
   pickCrux(g) {
     const s = this.gs(g.sig), mine = membersInRange(g).length ? membersInRange(g) : g.members;
@@ -1419,13 +1511,19 @@ boardEl.addEventListener("pointercancel", ev => { if (drag) { drag.ghost.remove(
 /* ------------------------------------------------------------------ puzzle */
 const $ = id => document.getElementById(id);
 const app = {
-  deck: null, state: null, byId: new Map(), groupOf: new Map(),
+  deck: null, state: null, byId: new Map(), groupOf: new Map(), pzById: new Map(), pz: new Map(), pzCruxes: new Map(), pzOfGroup: new Map(),
   cur: null, timer: null, playTimer: null, ahead: false, sessionDone: 0, sessionOk: 0,
   view: null
 };
 function showNotice(html) { const n = $("notice"); n.innerHTML = html; n.hidden = !html; }
 function setDeck(deck) {
   app.deck = deck;
+  // Whole puzzles: their lichess ratings (app.pz), their cruxes in groups (app.pzCruxes: [[half-move, crux id]]),
+  // and which puzzles hold each group (app.pzOfGroup). The website's index has all of it (groups' mk), so
+  // puzzles are chosen before, or without, being downloaded.
+  app.pz = new Map(); app.pzCruxes = new Map(); app.pzOfGroup = new Map(); app.pzOrder = null;
+  for (const p of deck.puzzles || []) { app.pzById.set(p.id, p); app.pz.set(p.id, p.r); app.pzCruxes.set(p.id, p.k.map(x => x.slice())); }
+  if (deck.pzIndex) deck.pzIndex.id.forEach((id, i) => app.pz.set(id, deck.pzIndex.r[i]));
   app.byId = new Map(deck.cruxes.map(c => [c.id, c]));
   app.groupOf = new Map();
   // Every puzzle's rating, known from the start (the website's index has them, so the rating
@@ -1441,8 +1539,23 @@ function setDeck(deck) {
       // The index's ratings: the crux's own, or (negative) its puzzle's where it has none yet.
       if (g.mr) { app.ratingOf.set(id, Math.abs(g.mr[k])); if (g.mr[k] > 0) app.ownRating.add(id); }
       if (g.ml && g.ml[k] === "0") app.sideLine.add(id);
+      const pid = id.split("#")[0];
+      if (g.mk && g.mk[k] >= 0 && app.pz.has(pid)) {
+        const list = app.pzCruxes.get(pid) || [];
+        if (!list.some(x => x[1] === id)) list.push([g.mk[k], id]);
+        app.pzCruxes.set(pid, list);
+      }
     });
+    delete g.mk;
   });
+  app.groupBySig = new Map(deck.groups.map(g => [g.sig, g]));
+  for (const [pid, list] of app.pzCruxes) {
+    list.sort((a, b) => a[0] - b[0]);
+    const gs = [...new Set(list.map(x => app.groupOf.get(x[1])).filter(Boolean))];
+    if (!gs.length) { app.pz.delete(pid); app.pzCruxes.delete(pid); continue; }   // only puzzles with a grouped crux
+    for (const g of gs) { if (!app.pzOfGroup.has(g.sig)) app.pzOfGroup.set(g.sig, []); app.pzOfGroup.get(g.sig).push(pid); }
+  }
+  for (const pid of [...app.pz.keys()]) if (!app.pzCruxes.has(pid)) app.pz.delete(pid);
 }
 /* How a rating is shown: a crux's own (from Maia), or its puzzle's where it has none yet. */
 function ratingText(id) {
@@ -1453,7 +1566,9 @@ function ratingText(id) {
    part if it has a puzzle that fits, and only those puzzles of it are given. Everything's on the
    device, so it works offline too. */
 function ratingRange() { const r = (app.state && app.state.settings.rating) || {}; return { lo: r.lo || 0, hi: r.hi || 0 }; }
-function mainLineOnly() { return !!(app.state && app.state.settings.mainLine); }
+function mainLineOnly() { return !!(app.state && app.state.settings.mainLine) && !wholeMode(); }
+/* Whole lichess puzzles (the default), when the deck has them; else single cruxes. */
+function wholeMode() { return !!(app.state && app.state.settings.practice !== "cruxes" && app.pz && app.pz.size); }
 function inRatingRange(id, lo, hi, main = mainLineOnly()) {
   if (main && app.sideLine.has(id)) return false;
   const r = app.ratingOf.get(id);
@@ -1489,10 +1604,14 @@ function positionsOf(fen, ucis) {
   }
   return out;
 }
-const cards = () => app.state.settings.mode === "cards";
+const cards = () => app.state.settings.mode === "cards" && !wholeMode();   // flashcards: single cruxes only
 function updateCounts() {
-  const c = sched.counts();
+  const c = sched.counts(), whole = wholeMode();
   $("nDue").textContent = c.due; $("nNew").textContent = c.newLeft; $("nLearned").textContent = c.learned;
+  document.querySelector(".counts .learned i").textContent = whole ? "acquired" : "learned";
+  document.querySelector(".counts .learned").title = whole ? "Crux groups you've acquired (you know them)" : "Groups you've learned";
+  document.querySelector(".counts .new").title = whole ? "New puzzles you can still start today" : "New groups you can still start today";
+  document.querySelector(".counts .due").title = whole ? "Groups to review now (each comes back in a puzzle that has it)" : "Groups to review now";
   $("session").textContent = app.sessionDone ? `This session: ${app.sessionOk} of ${app.sessionDone} solved` : "";
   const engKey = engine.available() ? " · <kbd>E</kbd> Stockfish" : "";
   $("keys").innerHTML = cards()
@@ -1518,29 +1637,41 @@ function nextPuzzle() {
   updateCounts();
   if (!nx) { showDone(); return; }
   $("done").hidden = true;
-  startWhenLoaded(nx.group, nx.crux);
+  if (nx.pid) startWhenLoaded(nx.group || null, nx.pid, true);
+  else startWhenLoaded(nx.group, nx.crux);
 }
-/* Starts a puzzle, once its part of the deck is in (on the website it may still be downloading). */
-function startWhenLoaded(group, id) {
-  const c = app.byId.get(id);
-  if (c) return startPuzzle(group, c);
+/* Starts a puzzle (a crux, or with whole, a whole lichess puzzle), once its part of the deck is in
+   (on the website it may still be downloading). */
+function startWhenLoaded(group, id, whole = false) {
+  const get = () => (whole ? app.pzById : app.byId).get(id);
+  const go = x => (whole ? startPuzzle(group, wholeCrux(x), x) : startPuzzle(group, x));
+  if (get()) return go(get());
   const ticket = app.waiting = {};
   $("prompt").textContent = "Loading the puzzle…"; $("prompt").className = "prompt";
   deckLoad.need(id).then(() => {
     if (app.waiting !== ticket) return;                 // something else started meanwhile
     app.waiting = null;
-    const got = app.byId.get(id);
-    if (got) startPuzzle(group, got);
+    if (get()) go(get());
     else $("prompt").textContent = "This puzzle couldn't be downloaded. Check your connection and reload.";
   });
+}
+/* A whole lichess puzzle, in the form a crux has: from after the opponent's first move, your solution to its end. */
+function wholeCrux(P) {
+  const c = new Crux();
+  c.id = c.pz = P.id; c.r = P.r; c.th = P.th; c.pf = P.pf; c.lm = P.lm;
+  c.s = parseFen(P.pf).w ? "b" : "w";
+  c.t = { u: P.u, p: -1, e: -1, x: -1, c: [] };
+  c.m = [];
+  return c;
 }
 function showDone() {
   app.cur = null; ui.live = false; ui.arrows = []; ui.render();
   const upcoming = app.deck.groups.map(g => sched.gs(g.sig)).filter(s => s && s.status !== "new").map(s => s.due).sort((a, b) => a - b)[0];
-  const left = app.deck.groups.filter(g => !sched.gs(g.sig) && sched.active(g)).length;
+  const whole = wholeMode();
+  const left = whole ? sched.newPuzzles().length : app.deck.groups.filter(g => !sched.gs(g.sig) && sched.active(g)).length;
   let txt = "No groups are due right now.";
   const rr = ratingRange(), main = mainLineOnly();
-  if ((rr.lo || rr.hi || main) && !app.deck.groups.some(g => membersInRange(g).length)) {
+  if ((rr.lo || rr.hi || main) && !(whole ? [...app.pz.keys()].some(id => sched.pzInRange(id)) : app.deck.groups.some(g => membersInRange(g).length))) {
     const rated = rr.lo || rr.hi ? ` rated ${ratingLabel(rr.lo, rr.hi).replace("Up to", "up to")}` : "";
     $("doneText").textContent = main
       ? `No main-line puzzles are${rated || " here"}. Widen the rating, or turn off Main line only, in Settings.`
@@ -1552,7 +1683,9 @@ function showDone() {
   }
   if (sched.reviewsLeft() === 0 && sched.reviewsDue(Date.now()).length) txt = "You've done today's reviews.";
   if (upcoming) txt += ` The next review is ${whenText(upcoming)}.`;
-  if (left > 0) txt += ` ${left} groups are still new; you've started today's new groups.`;
+  if (left > 0) txt += whole ? ` ${left} puzzles with crux groups new to you are left; you've done today's new puzzles.`
+                             : ` ${left} groups are still new; you've started today's new groups.`;
+  else if (whole) txt += " You've acquired every crux group in your range.";
   $("doneText").textContent = txt;
   $("done").hidden = false;
   $("prompt").textContent = ""; $("prompt").className = "prompt";
@@ -1561,12 +1694,16 @@ function showDone() {
   showEngineBox(false);
   setActions("none");
 }
-function startPuzzle(group, c) {
+function startPuzzle(group, c, whole) {
   stopTimers();
   app.waiting = null;
-  const s = sched.gs(group.sig);
+  const s = group ? sched.gs(group.sig) : null;
   const stateName = !s || s.status === "learning" ? "new" : s.status;
-  app.cur = { group, c, idx: 0, last: lastPly(c), positions: positionsOf(c.fen, c.t.u), finished: false, ok: null, stateName };
+  // A whole puzzle: every one of your moves to its end. A crux on its own: one move, the one that matters.
+  app.cur = { group, c, whole: whole || null, idx: 0, last: whole ? Math.max(0, whole.u.length - 1) : 0,
+              positions: positionsOf(c.fen, c.t.u), finished: false, ok: null, stateName };
+  // Its cruxes (their tempting moves, for where you might go wrong), in the background.
+  if (whole) (app.pzCruxes.get(whole.id) || []).forEach(([, id]) => { if (!app.byId.has(id)) deckLoad.need(id); });
   app.view = null;
   const pos = parseFen(c.fen), cur = app.cur;
   const lm = c.lm ? [sqIdx(c.lm.slice(0, 2)), sqIdx(c.lm.slice(2, 4))] : null;
@@ -1657,7 +1794,9 @@ function onUserMove(m) {
   ui.live = false;
   ui.set(after, [m.from, m.to]);
   ui.marks[m.to] = "no"; ui.render();
-  const tempt = cur.idx === 0 ? cur.c.m.find(x => x.u[0] === u) : null;
+  let tempt = null;
+  if (cur.whole) { cur.failAt = cur.idx; setTempting(cur); tempt = cur.tm ? cur.tm.find(x => x.u[0] === u) || null : null; }
+  else tempt = cur.idx === 0 ? cur.c.m.find(x => x.u[0] === u) : null;
   cur.played = { from: m.from, to: m.to, at: cur.idx, u };
   finish(false, tempt, moveLabel(before, m));
 }
@@ -1668,9 +1807,18 @@ function drawAtOnce(m) { return DRAW_WHY[m.u.find(x => x[0] === "=")] || ""; }
 function endNote(cur) {
   return cur.c.t.c && cur.c.t.c.length > 1 ? `Then ${cur.c.t.c.map(escapeHtml).join(" and ")} both win: puzzle over. ` : "";
 }
+/* In a whole puzzle, where you went wrong: the crux there (if it is one), for its tempting moves. */
+function setTempting(cur) {
+  const k = (app.pzCruxes.get(cur.c.id) || []).find(x => x[0] === cur.failAt), cx = k && app.byId.get(k[1]);
+  cur.tm = cx ? cx.m : null; cur.tmFen = cx ? cx.fen : null; cur.tmAt = cur.failAt;
+}
 function finish(ok, tempt, played) {
   const cur = app.cur;
   if (!cur || cur.finished) return;
+  if (cur.whole && !ok && cur.failAt === undefined) {
+    cur.failAt = cur.idx + (cur.idx % 2);             // Show answer (between moves: your next one)
+    setTempting(cur);
+  }
   cur.finished = true; ui.live = false;
   clearTimeout(app.introTimer);
   showEngineBox(true);
@@ -1683,17 +1831,17 @@ function finish(ok, tempt, played) {
     return;
   }
   grade(ok, ok ? "solved" : tempt ? "tempted:" + played : played ? "wrong:" + played : "answer");
-  const s = sched.gs(cur.group.sig);
-  if (ok) setVerdict("good", "Solved", `${endNote(cur)}${nextText(s)}`);
+  const after = cur.whole ? wholeText(cur) : nextText(sched.gs(cur.group.sig));
+  if (ok) setVerdict("good", "Solved", `${endNote(cur)}${after}`);
   else if (tempt) {
     const draw = drawAtOnce(tempt), refuted = tempt.u.filter(x => x[0] !== "=").length > 1;
     setVerdict("bad", "Tempting, but no", `${escapeHtml(played)} is the usual try; `
-      + (draw ? `it's a draw at once: ${draw}. ` : refuted ? "its refutation is below. " : "it gives the result away. ") + nextText(s));
+      + (draw ? `it's a draw at once: ${draw}. ` : refuted ? "its refutation is below. " : "it gives the result away. ") + after);
   }
-  else if (played) setVerdict("bad", "Not this one", `${escapeHtml(played)} misses it. ${nextText(s)}`);
-  else setVerdict("bad", "The answer", `${endNote(cur)}${nextText(s)}`);
+  else if (played) setVerdict("bad", "Not this one", `${escapeHtml(played)} misses it. ${after}`);
+  else setVerdict("bad", "The answer", `${endNote(cur)}${after}`);
   setActions("after");
-  showLines(cur, ok ? cur.last + 1 : 0);
+  showLines(cur, ok ? cur.last + 1 : (cur.failAt || 0));
   if (!ok) autoplay(cur);
   $("btnNext").focus({ preventScroll: true });
   if (ok && app.state.settings.auto) {
@@ -1704,6 +1852,7 @@ function finish(ok, tempt, played) {
 function grade(ok, how) {
   const cur = app.cur;
   if (!cur || cur.graded) return;
+  if (cur.whole) return gradeWhole(ok, how);
   cur.graded = true; cur.ok = ok;
   const before = hist.srs(app.state.groups[cur.group.sig], cur.group), now = Date.now();
   sched.grade(cur.group, cur.c.id, ok ? "good" : "again", now);
@@ -1713,6 +1862,54 @@ function grade(ok, how) {
   app.sessionDone++; if (ok) app.sessionOk++;
   updateCounts();
   showAbout(cur);
+}
+/*
+ * A whole puzzle done: each crux of it in a group counts. The ones before where you went wrong (all of
+ * them if you solved it) acquire their group; the one where you went wrong is a miss (a lapse, if you'd
+ * acquired its group); the ones after weren't reached, so they don't count. One result per group.
+ */
+function gradeWhole(ok, how) {
+  const cur = app.cur, st = app.state, P = cur.whole, now = Date.now(), d = sched.daily();
+  cur.graded = true; cur.ok = ok;
+  const f = ok ? Infinity : cur.failAt, act = new Map(), later = [];
+  for (const [ply, cid] of app.pzCruxes.get(P.id) || []) {
+    const g = app.groupOf.get(cid);
+    if (!g || st.suspended[g.sig]) continue;
+    if (ply < f) { if (!act.has(g.sig)) act.set(g.sig, { g, cid, miss: false }); }
+    else if (ply === f) act.set(g.sig, { g, cid, miss: true });
+    else later.push(g);
+  }
+  const res = [];
+  for (const a of act.values()) {
+    const b = hist.srs(st.groups[a.g.sig], a.g);
+    const k = a.miss ? sched.miss(a.g, a.cid, now) : sched.acquire(a.g, a.cid, now);
+    res.push({ g: a.g.sig, k, b, a: hist.srs(st.groups[a.g.sig], a.g, now) });
+  }
+  // A due group whose crux this puzzle didn't reach waits a few minutes, so the same puzzle doesn't come straight back.
+  for (const g of later) { const s = st.groups[g.sig]; if (s && !act.has(g.sig) && s.due <= now) s.due = now + sched.P().learnMiss * MIN; }
+  const rec = st.puzzles[P.id];
+  if (!rec) { d.newPuzzles = (d.newPuzzles || 0) + 1; d.sinceReview = (d.sinceReview || 0) + 1; }
+  const r = st.puzzles[P.id] = rec || { n: 0, ok: 0 };
+  r.n++; if (ok) r.ok++; r.last = now; r.at = ok ? -1 : f;
+  cur.res = res;
+  hist.add(st, { t: now, id: P.id, p: 1, ok, how: how || (ok ? "solved" : "answer"), at: ok ? -1 : f, gs: res });
+  store.save(st);
+  app.sessionDone++; if (ok) app.sessionOk++;
+  updateCounts();
+  showAbout(cur);
+}
+/* What a whole puzzle did to your groups, in a sentence or two. */
+function wholeText(cur) {
+  const res = cur.res || [], n = k => res.filter(x => x.k === k).length, out = [];
+  const plural = (x, one, many) => (x === 1 ? one : `${x} ${many}`);
+  const pre = cur.ok ? "" : "Before that, ";      // a miss: what the moves you got right still earned
+  if (n("new")) out.push(`${pre}${plural(n("new"), pre ? "a new crux group" : "A new crux group", "new crux groups")} acquired.`);
+  if (n("review")) out.push(`${n("new") ? "" : pre}${plural(n("review"), n("new") || !pre ? "A group you know" : "a group you know", "groups you know")} reviewed.`);
+  if (n("lapse")) out.push("You'd acquired this crux's group: it comes back soon.");
+  if (n("unknown")) out.push("This crux's group isn't acquired yet.");
+  if (!cur.ok && !n("lapse") && !n("unknown")) out.push("This move isn't one of the puzzle's cruxes, so no group counts as missed.");
+  else if (!out.length && n("known")) out.push("You know its groups already.");
+  return out.join(" ");
 }
 /* Flashcards: your verdict is the grade, then straight on to the next puzzle. */
 function judge(ok) {
@@ -1755,12 +1952,14 @@ function showLines(cur, upto) {
     if (i === c.t.x) html += `<span class="endmark" title="The puzzle ends here: more than one move wins">end</span> `;
   }
   html += `</div>`;
-  c.m.forEach((m, k) => {
-    const ps = positionsOf(c.fen, m.u.slice(0, 6));
+  // The tempting moves: the crux's (or, in a whole puzzle, those of the crux where you went wrong).
+  const tm = cur.whole ? cur.tm || [] : c.m, tFen = cur.whole ? cur.tmFen : c.fen, tAt = cur.whole ? cur.tmAt : 0;
+  tm.forEach((m, k) => {
+    const ps = positionsOf(tFen, m.u.slice(0, 6));
     cur["m" + k] = ps;
     const draw = drawAtOnce(m);
     if (ps.length <= 2 && !draw) return;
-    const mine = cur.played && cur.played.at === 0 && cur.played.u === m.u[0];
+    const mine = cur.played && cur.played.at === tAt && cur.played.u === m.u[0];
     html += `<div class="lineblock tempt${mine ? " played" : ""}"><span class="tag tempt">Tempting</span><span class="mv" data-line="m${k}" data-i="0">start</span> `;
     for (let i = 1; i < ps.length; i++) html += `<span class="mv" data-line="m${k}" data-i="${i}">${escapeHtml(ps[i].label)}</span> `;
     if (draw) html += `<span class="drawnote">a draw at once: ${draw}</span>`;
@@ -1777,6 +1976,7 @@ function showLines(cur, upto) {
 function showAbout(cur) {
   const el = $("about");
   if (!el || !cur) return;
+  if (cur.whole) return showAboutWhole(cur, el);
   const c = cur.c, s = sched.gs(cur.group.sig);
   const state = !s ? "new group" : s.status === "learning" ? "learning" : s.status === "relearn" ? "relearning" : "learned";
   const themes = c.th.filter(t => !/^(short|long|veryLong|middlegame|endgame|opening|master|crushing|advantage|mate|oneMove)$/.test(t));
@@ -1785,6 +1985,23 @@ function showAbout(cur) {
     + `<span title="${c.pr !== undefined ? "The crux's own rating (from Maia); its lichess puzzle is rated " + c.pr : "The lichess puzzle's rating (this crux has no rating of its own yet)"}">`
     + `${c.pr !== undefined ? `crux rating ${c.r} · puzzle ${c.pr}` : `puzzle rating ${c.r}`}</span>${themes.length ? `<span>${escapeHtml(themes.join(", "))}</span>` : ""}`;
   $("lnkGroup").addEventListener("click", ev => { ev.preventDefault(); openProgress(cur.group); });
+}
+/* A whole puzzle's cruxes: which of your moves, their group, and where you stand with it. */
+function showAboutWhole(cur, el) {
+  const c = cur.c, seen = new Set();
+  const themes = c.th.filter(t => !/^(short|long|veryLong|middlegame|endgame|opening|master|crushing|advantage|mate|oneMove)$/.test(t));
+  let html = "";
+  for (const [ply, cid] of app.pzCruxes.get(c.id) || []) {
+    const g = app.groupOf.get(cid);
+    if (!g || seen.has(g.sig)) continue;
+    seen.add(g.sig);
+    const s = sched.gs(g.sig);
+    const state = !s ? "not acquired" : s.status === "review" ? "acquired" : s.status === "relearn" ? "relearning" : "learning";
+    html += `<a href="#" data-g="${g.num}" title="Your move ${ply / 2 + 1} is a crux of this group">Group ${g.num + 1}</a><span>move ${ply / 2 + 1}: ${state}</span>`;
+  }
+  el.innerHTML = html + `<a href="https://lichess.org/training/${encodeURIComponent(c.id)}" target="_blank" rel="noopener">lichess ${escapeHtml(c.id)}</a>`
+    + `<span>puzzle rating ${c.r}</span>${themes.length ? `<span>${escapeHtml(themes.join(", "))}</span>` : ""}`;
+  el.querySelectorAll("a[data-g]").forEach(a => a.addEventListener("click", ev => { ev.preventDefault(); openProgress(app.deck.groups[+a.dataset.g]); }));
 }
 function lineOf(line) { const cur = app.cur; return !cur ? null : line === "t" ? cur.positions.slice(0, (cur.showN || 0) + 1) : cur[line]; }
 function viewAt(line, i) {
@@ -1880,22 +2097,23 @@ const hist = {
     const d = Math.round(ms / DAY);
     return d < 60 ? `${d} day${d === 1 ? "" : "s"}` : d < 700 ? `${Math.round(d / 30)} months` : `${(d / 365).toFixed(1)} years`;
   },
-  before(b) {
-    if (!b || b.st === "new") return "New group";
+  before(b, whole) {
+    if (!b || b.st === "new") return whole ? "Not acquired" : "New group";
     if (b.st === "learning") return `Learning (${b.step} of ${b.need})`;
     if (b.st === "relearn") return "Relearning";
     return `Review (every ${this.dur(b.iv * DAY)})`;
   },
-  after(a) {
+  after(a, whole) {
     if (!a) return "";
+    if (a.st === "new") return "Not acquired";
     const back = a.inMs !== undefined ? ` · back in ${this.dur(a.inMs)}` : "";
     if (a.st === "learning") return `Learning (${a.step} of ${a.need})${back}`;
     if (a.st === "relearn") return `Relearning${back}`;
-    return `Learned${back}`;
+    return `${whole ? "Acquired" : "Learned"}${back}`;
   },
   result(e) {
     const [kind, mv] = String(e.how).split(":");
-    return { solved: "Solved", had: "Had it", missed: "Missed it", answer: "Showed the answer",
+    return { solved: e.p ? "Solved the puzzle" : "Solved", had: "Had it", missed: "Missed it", answer: "Showed the answer",
              tempted: `Tempted by ${mv}`, wrong: `Played ${mv}` }[kind] || (e.ok ? "Solved" : "Missed");
   }
 };
@@ -1914,8 +2132,21 @@ function renderHistory() {
   all.forEach((e, i) => {
     const dn = dayName(e.t);
     if (dn !== day) { html += `<div class="hday">${dn}</div>`; day = dn; }
-    const g = app.deck.groups.find(x => x.sig === e.g), r = app.ratingOf.get(e.id);
     const time = new Date(e.t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    if (e.p) {                                     // a whole puzzle: each of its groups, before and after
+      const pr = app.pz.get(e.id), gs = (e.gs || []).map(x => {
+        const g = app.groupBySig.get(x.g);
+        return `<div class="hsrs">${g ? `Group ${g.num + 1}` : "A group no longer in the set"}: ${escapeHtml(hist.before(x.b, true))} <span class="arrow">→</span> ${escapeHtml(hist.after(x.a, true))}</div>`;
+      }).join("");
+      html += `<div class="hrow"><span class="htime">${time}</span><div class="hmain">`
+        + `<div><span class="hres ${e.ok ? "ok" : "bad"}">${e.ok ? "✓" : "✗"} ${escapeHtml(hist.result(e))}${!e.ok && e.at >= 0 ? ` (your move ${e.at / 2 + 1})` : ""}</span></div>`
+        + `<div class="hsub"><span class="htime2">${time} · </span>Puzzle ${escapeHtml(e.id)}${pr ? ` · rated ${pr}` : ""}</div>`
+        + (gs || `<div class="hsrs">No crux group reached</div>`) + `</div>`
+        + (pr ? `<button class="btn" type="button" data-i="${i}" title="Do this puzzle again">Again</button>` : "<span></span>")
+        + `</div>`;
+      return;
+    }
+    const g = app.deck.groups.find(x => x.sig === e.g), r = app.ratingOf.get(e.id);
     html += `<div class="hrow"><span class="htime">${time}</span><div class="hmain">`
       + `<div><span class="hres ${e.ok ? "ok" : "bad"}">${e.ok ? "✓" : "✗"} ${escapeHtml(hist.result(e))}</span></div>`
       + `<div class="hsub"><span class="htime2">${time} · </span>${g ? `Group ${g.num + 1}` : "A group no longer in the set"}${r ? ` · ${ratingText(e.id)}` : ""}</div>`
@@ -1927,7 +2158,8 @@ function renderHistory() {
   $("histList").querySelectorAll("button[data-i]").forEach(b => b.addEventListener("click", () => {
     const e = all[+b.dataset.i], g = app.deck.groups.find(x => x.sig === e.g);
     $("dlgHistory").close();
-    if (g) startWhenLoaded(g, e.id);
+    if (e.p) startWhenLoaded(null, e.id, true);
+    else if (g) startWhenLoaded(g, e.id);
   }));
 }
 function openHistory() {
@@ -1947,13 +2179,24 @@ function openSettings() {
   $("optMode").value = s.mode; $("optAuto").checked = s.auto; $("optMainLine").checked = !!s.mainLine;
   $("optNew").value = s.newPerDay; $("optRevMax").value = s.srs.reviewsPerDay; $("optLearnN").value = s.srs.learnN;
   $("optSpacing").value = closestSpacing(s.srs.mod);
-  $("rowAuto").hidden = s.mode === "cards";
+  $("optPractice").value = s.practice;
+  practiceShown();
   fillRating(s.rating);
   $("optHistMax").innerHTML = HISTORY_SIZES.map(n => `<option value="${n}">${n} puzzles</option>`).join("");
   $("optHistMax").value = String(s.historyMax);
   dlgS.showModal();
 }
 $("btnSettings").addEventListener("click", openSettings);
+/* Whole puzzles: no flashcards or main-line filter (their cruxes are all on the puzzle's own line). */
+function practiceShown() {
+  const cruxes = $("optPractice").value === "cruxes" || !app.pz.size;
+  $("rowPractice").hidden = !app.pz.size;
+  $("rowMode").hidden = $("rowMainLine").hidden = !cruxes;
+  $("rowAuto").hidden = cruxes && $("optMode").value === "cards";
+  $("lblNew").textContent = cruxes ? "New groups per day" : "New puzzles per day";
+}
+$("optPractice").addEventListener("change", () => { practiceShown(); ratingShown(); });
+$("optMode").addEventListener("change", practiceShown);
 $("btnWhatsNew").addEventListener("click", () => { dlgS.close(); tour.start(tour.updates.filter(u => tour.applies(u))); });
 /* The rating slider: 400 to 3300 in steps of 100 (lichess puzzles run from 400 to about 3300). A handle at
    either end means no limit that way, so puzzles rated beyond (a 3330 one, say) are never left out. */
@@ -1980,12 +2223,15 @@ function ratingShown(ev) {
   a.style.zIndex = +a.value >= R_MAX - R_STEP ? 3 : 2; b.style.zIndex = 2;
   const pos = v => (v - R_MIN) / (R_MAX - R_MIN) * 100;
   const f = $("ratingFill"); f.style.left = pos(+a.value) + "%"; f.style.width = (pos(+b.value) - pos(+a.value)) + "%";
-  const { lo, hi } = ratingChosen(), main = $("optMainLine").checked, n = groupsInRange(lo, hi, main), all = app.deck.groups.length;
+  const { lo, hi } = ratingChosen(), whole = app.pz.size && $("optPractice").value !== "cruxes";
+  const main = $("optMainLine").checked && !whole, all = whole ? app.pz.size : app.deck.groups.length;
+  const n = whole ? [...app.pz.values()].filter(x => (!lo || x >= lo) && (!hi || x <= hi)).length : groupsInRange(lo, hi, main);
+  const unit = whole ? "puzzles" : "groups";
   $("ratingVal").textContent = ratingLabel(lo, hi);
   a.setAttribute("aria-valuetext", lo ? String(lo) : "no lower limit");
   b.setAttribute("aria-valuetext", hi ? String(hi) : "no upper limit");
-  $("ratingInfo").textContent = !lo && !hi && !main ? `All ${all.toLocaleString()} groups`
-    : `${n.toLocaleString()} of ${all.toLocaleString()} groups`;   // short: no jump in the layout while dragging
+  $("ratingInfo").textContent = !lo && !hi && !main ? `All ${all.toLocaleString()} ${unit}`
+    : `${n.toLocaleString()} of ${all.toLocaleString()} ${unit}`;   // short: no jump in the layout while dragging
 }
 $("optRatingLo").addEventListener("input", ratingShown);
 $("optMainLine").addEventListener("change", ratingShown);
@@ -2047,7 +2293,8 @@ dlgS.addEventListener("close", () => {
   if (app.importing) return;
   const s = app.state.settings, before = JSON.stringify(s);
   const num = (id, lo, hi, old) => { const x = parseInt($(id).value, 10); return isFinite(x) ? Math.max(lo, Math.min(hi, x)) : old; };
-  const modeChanged = s.mode !== $("optMode").value;
+  const modeChanged = s.mode !== $("optMode").value, practiceChanged = s.practice !== $("optPractice").value;
+  s.practice = $("optPractice").value;
   s.mode = $("optMode").value; s.auto = $("optAuto").checked;
   s.newPerDay = num("optNew", 0, 200, s.newPerDay);
   s.srs.reviewsPerDay = num("optRevMax", 0, 9999, s.srs.reviewsPerDay);
@@ -2063,8 +2310,9 @@ dlgS.addEventListener("close", () => {
   updateCounts();
   if (!app.cur) nextPuzzle();
   // A puzzle outside the new range that isn't finished gives way to one inside it.
-  else if (ratingChanged && !app.cur.finished && !inRatingRange(app.cur.c.id, r.lo, r.hi, main)) nextPuzzle();
-  else if (modeChanged && !app.cur.finished) startPuzzle(app.cur.group, app.cur.c);
+  else if (practiceChanged) nextPuzzle();
+  else if (ratingChanged && !app.cur.finished && !(app.cur.whole ? sched.pzInRange(app.cur.c.id) : inRatingRange(app.cur.c.id, r.lo, r.hi, main))) nextPuzzle();
+  else if (modeChanged && !app.cur.finished && !app.cur.whole) startPuzzle(app.cur.group, app.cur.c);
   else if (modeChanged) nextPuzzle();
 });
 
@@ -2133,7 +2381,8 @@ const pwa = {
       // Only worth saying if the puzzles changed (the first time the new helper takes over, they haven't).
       try {
         const idx = await (await fetch(window.CRUX_DECK_URL)).json();
-        if (JSON.stringify(idx.chunks) === JSON.stringify(deckLoad.chunks) && idx.groups.length === app.deck.groups.length) return;
+        if (JSON.stringify(idx.chunks) === JSON.stringify(deckLoad.chunks) && JSON.stringify(idx.pchunks || []) === JSON.stringify(deckLoad.pchunks || [])
+            && idx.groups.length === app.deck.groups.length) return;
       } catch (e) { return; }
       showNotice('<b>New puzzles are ready.</b> <a href="#" id="lnkReload">Reload</a> to get them (or they\'re there next time).');
       $("lnkReload").addEventListener("click", ev => { ev.preventDefault(); this.reloading = true; location.reload(); });
@@ -2204,8 +2453,12 @@ function renderProgress() {
   let due = 0;
   for (const st of stats.values()) { c[st.status]++; if (st.due) due++; }
   const total = groups.length || 1, pct = x => (100 * x / total).toFixed(2) + "%";
-  $("progSummary").innerHTML = `<b>${c.review}</b> of ${groups.length} groups learned (${Math.round(100 * c.review / total)}%) · `
-    + `${c.learning + c.relearn} in progress · ${c.new} new · ${due} due now`;
+  const acq = c.review + c.learning + c.relearn;
+  $("progSummary").innerHTML = wholeMode()
+    ? `<b>${acq}</b> of ${groups.length} groups acquired (${Math.round(100 * acq / total)}%) · `
+      + `${c.learning + c.relearn} of them relearning · ${c.new} not acquired yet · ${due} due now`
+    : `<b>${c.review}</b> of ${groups.length} groups learned (${Math.round(100 * c.review / total)}%) · `
+      + `${c.learning + c.relearn} in progress · ${c.new} new · ${due} due now`;
   $("progBar").innerHTML = `<span class="seg review" style="width:${pct(c.review)}"></span>`
     + `<span class="seg learning" style="width:${pct(c.learning)}"></span><span class="seg relearn" style="width:${pct(c.relearn)}"></span>`;
   const tiles = $("progTiles");
@@ -2229,7 +2482,7 @@ function showGroupDetail(g) {
   app.progSel = g;
   document.querySelectorAll("#progTiles .tile").forEach(t => t.classList.toggle("sel", +t.dataset.num === g.num));
   const st = groupStats(g), s = st.s;
-  const state = { new: "New: starts with its primers", learning: `Learning (${s ? s.step : 0} of ${Math.max(1, Math.min(sched.P().learnN, g.members.length))} solved)`,
+  const state = { new: wholeMode() ? `Not acquired yet: ${(app.pzOfGroup.get(g.sig) || []).length} puzzles have it` : "New: starts with its primers", learning: `Learning (${s ? s.step : 0} of ${Math.max(1, Math.min(sched.P().learnN, g.members.length))} solved)`,
                   relearn: "Relearning after a miss", review: `Learned: reviewed every ${s ? s.interval : 1} day${s && s.interval === 1 ? "" : "s"}` }[st.status];
   const parts = [`<h3>Group ${g.num + 1}</h3>`, `<p>${state}${s && st.status !== "new" ? ` · next ${whenText(s.due)}` : ""}</p>`,
     `<p>${g.members.length} puzzles, ${st.seenPuzzles} of them seen · ${st.n ? `solved ${st.ok} of ${st.n} tries` : "not tried yet"}</p>`];
@@ -2252,7 +2505,9 @@ function showGroupDetail(g) {
   });
   $("btnPractiseGroup").addEventListener("click", () => {
     $("dlgProgress").close();
-    startWhenLoaded(g, sched.pickCrux(g));
+    const pid = wholeMode() ? sched.puzzleFor(g, app.cur && app.cur.c.id) : null;   // a whole puzzle with it, if there is one
+    if (pid) startWhenLoaded(g, pid, true);
+    else startWhenLoaded(g, sched.pickCrux(g));
   });
 }
 function openProgress(group) {
@@ -2650,9 +2905,10 @@ const sync = {
     for (const k of Object.keys(st.suspended || {})) if (st.suspended[k]) put("u:" + k, true);
     for (const k of Object.keys(st.news || {})) if (st.news[k]) put("n:" + k, 1);   // tour / updates seen
     for (const [k, v] of Object.entries(st.history || {})) put("h:" + k, v);       // history entries
+    for (const [k, v] of Object.entries(st.puzzles || {})) put("p:" + k, v);       // whole puzzles done
     put("o", st.settings);
     const d = st.daily || {};
-    put("d:" + this.conf.device, { date: d.date, newDone: d.newDone || 0, reviews: d.reviews || 0 });
+    put("d:" + this.conf.device, { date: d.date, newDone: d.newDone || 0, newPuzzles: d.newPuzzles || 0, reviews: d.reviews || 0 });
     return m;
   },
   value(st, k) {
@@ -2661,7 +2917,8 @@ const sync = {
             : type === "u" ? (st.suspended[key] ? true : undefined) : type === "o" ? st.settings
             : type === "n" ? ((st.news || {})[key] ? 1 : undefined)
             : type === "h" ? (st.history || {})[key]
-            : type === "d" ? (key === this.conf.device ? { date: st.daily.date, newDone: st.daily.newDone || 0, reviews: st.daily.reviews || 0 } : undefined)
+            : type === "p" ? (st.puzzles || {})[key]
+            : type === "d" ? (key === this.conf.device ? { date: st.daily.date, newDone: st.daily.newDone || 0, newPuzzles: st.daily.newPuzzles || 0, reviews: st.daily.reviews || 0 } : undefined)
             : undefined;
     return v === undefined ? null : v;
   },
@@ -2675,6 +2932,7 @@ const sync = {
     else if (type === "u") setOrDel(st.suspended, c ? true : null);
     else if (type === "n") { st.news = st.news || {}; setOrDel(st.news, c ? 1 : null); }
     else if (type === "h") { st.history = st.history || {}; setOrDel(st.history, c); }
+    else if (type === "p") { st.puzzles = st.puzzles || {}; setOrDel(st.puzzles, c); }
     else if (type === "o" && c) st.settings = normalizeSettings({ settings: c }).settings;
   },
   /* Called before each save: whatever changed since the last save gets stamped and queued. */
@@ -2723,9 +2981,9 @@ const sync = {
   },
   /* The other devices' counts for today, for the daily limits. */
   othersToday() {
-    const S = app.state && app.state.sync, t = today(), r = { newDone: 0, reviews: 0 };
+    const S = app.state && app.state.sync, t = today(), r = { newDone: 0, newPuzzles: 0, reviews: 0 };
     if (!S || !this.on()) return r;
-    for (const [d, v] of Object.entries(S.days || {})) if (d !== this.conf.device && v.date === t) { r.newDone += v.newDone || 0; r.reviews += v.reviews || 0; }
+    for (const [d, v] of Object.entries(S.days || {})) if (d !== this.conf.device && v.date === t) { r.newDone += v.newDone || 0; r.newPuzzles += v.newPuzzles || 0; r.reviews += v.reviews || 0; }
     return r;
   },
 
@@ -2972,27 +3230,36 @@ const kb = text => (touchOnly() ? "" : text);
 const tour = {
   open: false, i: 0, list: [], isNews: false,
   steps: [
-    { title: "Welcome to Crux Drills", text: () => "Each puzzle here is a <b>crux</b>: a moment in a lichess puzzle (or one of its side lines) "
-        + "where <b>Maia</b>, an AI that plays like people of the puzzle's rating, would go wrong, but Stockfish's move wins. "
-        + "These are the moments players at that level really miss.<br><br>"
-        + "Cruxes that teach the same idea form a <b>group</b> (Maia checks that practising one helps with the others). "
-        + "You learn the idea, not one puzzle: solve a group's first puzzle and it's learned; miss it and you get other puzzles "
-        + "of the group until it sticks. Learned groups come back at growing intervals." },
+    { title: "Welcome to Crux Drills", text: () => wholeMode()
+        ? "You solve <b>lichess puzzles</b>. Hidden in each are its <b>cruxes</b>: the moves where <b>Maia</b>, an AI that plays like "
+          + "people of the puzzle's rating, would go wrong, but the puzzle's move wins. These are the moments players at that level really miss.<br><br>"
+          + "Cruxes that teach the same idea form a <b>group</b>. Play a crux's move and you <b>acquire</b> its group: you know that idea. "
+          + "Go wrong and you keep the groups of the moves you'd got right so far, but none after. Acquired groups come back at growing "
+          + "intervals, each in another puzzle that has it."
+        : "Each puzzle here is a <b>crux</b>: a moment in a lichess puzzle (or one of its side lines) "
+          + "where <b>Maia</b>, an AI that plays like people of the puzzle's rating, would go wrong, but Stockfish's move wins. "
+          + "These are the moments players at that level really miss.<br><br>"
+          + "Cruxes that teach the same idea form a <b>group</b> (Maia checks that practising one helps with the others). "
+          + "You learn the idea, not one puzzle: solve a group's first puzzle and it's learned; miss it and you get other puzzles "
+          + "of the group until it sticks. Learned groups come back at growing intervals." },
     { target: ".boardwrap", title: "Find the move", text: () => cards()
         ? "Your opponent moves first. Then solve it in your head, show the answer, and say whether you had it."
-        : "Your opponent moves first. Then play the winning move: drag or tap a piece. Get it right and they reply, until the puzzle is won." },
+        : wholeMode() ? "Your opponent moves first. Then play the winning moves: drag or tap a piece. Get one right and they reply, until the puzzle is won."
+        : "Your opponent moves first. Then play the move that matters: drag or tap a piece. One move, and you know." },
     { target: ".actions", title: "Stuck?", text: () => `<b>Show answer</b>${kb(" (A)")} counts as a miss. After each puzzle, step through the solution `
         + `with ‹ ›${kb(" or the arrow keys")}, copy the position's FEN, and go on to the next puzzle.`
         + (engine.available() ? ` You can also play moves on the board and switch on <b>Stockfish</b>${kb(" (E)")} to analyse, as on lichess.` : "") },
-    { target: ".counts", title: "Today", text: () => "<b>Due</b>: groups to review now. <b>New</b>: groups you can still start today. "
-        + "<b>Learned</b>: groups you know." },
+    { target: ".counts", title: "Today", text: () => wholeMode()
+        ? "<b>Due</b>: groups to review now (each comes back in a puzzle that has it). <b>New</b>: new puzzles you can still do today. "
+          + "<b>Acquired</b>: crux groups you know."
+        : "<b>Due</b>: groups to review now. <b>New</b>: groups you can still start today. <b>Learned</b>: groups you know." },
     { target: "#btnHistory", title: "History", text: () => "Your last puzzles, newest first: how each went, and where its group "
         + "stood in the spaced repetition before and after. <b>Again</b> replays one." + kb(" Shortcut: H.") },
     { target: "#btnProgress", title: "Progress", text: () => "Every group as a tile, coloured by how well you know it. "
         + "Tap one to practise it, suspend it or start it over." + kb(" Shortcut: P.") },
     { target: "#btnSettings", title: "Settings", text: () => "Slide the <b>rating</b> to the range you want, from beginner to grandmaster "
         + `(${ratingLabel(ratingRange().lo, ratingRange().hi).replace("Up to", "up to").replace("All ratings", "all ratings")} now), `
-        + "keep to the puzzles' <b>main line</b> if you like, play the moves or use flashcards, set new groups per day and review spacing, back up your progress, "
+        + "practise <b>whole puzzles</b> or just their <b>cruxes</b> (one move each, with flashcards if you like), set new puzzles per day and review spacing, back up your progress, "
         + "and see <b>What's new</b>." + kb(" Shortcut: S.") },
     { target: "#btnSettings", when: () => sync.available(), title: "Sync your devices",
       text: () => (sync.on() ? "Sync is on here. " : "")
@@ -3037,7 +3304,12 @@ const tour = {
     { id: "main-line", when: () => app.sideLine && app.sideLine.size > 0, target: "#btnSettings", title: "Main line only",
       text: () => "Some cruxes come from side lines: Maia, an AI that plays like people, defends differently from the lichess puzzle, "
         + "and a new crux comes up there. In <b>Settings</b>, turn on <b>Main line only</b> to practise only the cruxes on the puzzles' own lines. "
-        + "It works offline and syncs with your other devices." }
+        + "It works offline and syncs with your other devices." },
+    { id: "whole-puzzles", when: () => app.pz && app.pz.size > 0, target: ".counts", title: "Whole puzzles now",
+      text: () => "You now solve whole <b>lichess puzzles</b>, and every crux you get right in one <b>acquires</b> its group: "
+        + "you know that idea. Go wrong and you keep the groups of the moves you'd got right so far, but none after. "
+        + "A group that's due comes back in another puzzle that has it. Every group you'd practised before counts as acquired, "
+        + "on the schedule it had.<br><br>Prefer the old way? In <b>Settings</b>, choose <b>Cruxes only</b>: one move each, the one that matters." }
   ],
   applies(s) { return !s.when || s.when(); },
   /* What's been shown is kept with the progress (state.news: "tour" and each update's id), so it
