@@ -1454,7 +1454,7 @@ const ui = {
       if (sq === this.sel) d.classList.add("sel");
       d.dataset.sq = sq;
       let html = "";
-      const p = pos.b[sq];
+      const p = pos ? pos.b[sq] : null;        // no position yet (nothing to practise when the page opened): an empty board
       if (p) {
         const mine = this.live && isWhite(p) === pos.w;
         html += `<span class="pc ${pcClass(p)}${mine ? " mine" : ""}" data-sq="${sq}"></span>`;
