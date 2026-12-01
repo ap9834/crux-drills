@@ -271,7 +271,48 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
 .tour-card p { margin: 0 0 14px; color: var(--muted); font-size: 14px; line-height: 1.45; }
 .tour-card p b { color: var(--ink); font-weight: 600; }
 .tour-row { display: flex; gap: 8px; align-items: center; } .tour-row .grow { flex: 1; }
-@media (prefers-reduced-motion: reduce) { .switch::after, .tour-spot { transition: none; } }
+/* A whole puzzle's crux groups, as element tiles: locked, then acquired (gold), reviewed, known, or missed. */
+.atoms { display: flex; flex-direction: column; gap: 9px; }
+.atomhead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-size: 14px; color: var(--muted); }
+.atomhead .gain { font: 700 30px/1 var(--font-display); color: #ffcf4a; text-shadow: 0 0 16px rgba(255,207,74,.45); }
+.atomhead .gain.zero { color: var(--muted); text-shadow: none; }
+.atomhead .lead { color: var(--ink); font-weight: 600; }
+.atomhead .bit b { color: var(--ink); font-weight: 600; }
+.atomhead .bit.bad b { color: var(--bad); }
+.atomrow { display: flex; flex-wrap: wrap; gap: 9px; }
+.atom { position: relative; width: 70px; height: 78px; padding: 0; border-radius: 9px; border: 1.5px solid var(--line);
+        background: var(--panel); color: var(--ink); display: flex; flex-direction: column; align-items: center;
+        justify-content: center; gap: 4px; cursor: pointer; font: inherit; }
+.atom:disabled { cursor: default; }
+.atom:not(:disabled):hover { filter: brightness(1.2); }
+.atom .an { position: absolute; top: 6px; left: 7px; font: 600 10px/1 var(--font-mono); opacity: .75; }
+.atom .az { font: 700 27px/1 var(--font-display); }
+.atom .al { font: 700 9px/1 var(--font-body); letter-spacing: .08em; text-transform: uppercase; }
+.atom.locked { border-style: dashed; color: #5d626d; background: repeating-linear-gradient(135deg, #0b0c0f 0 6px, #0f1115 6px 12px); }
+.atom.new { border-color: #ffcf4a; color: #ffe08a; background: linear-gradient(160deg, #3b2b00, #161000);
+            box-shadow: 0 0 0 1px rgba(255,207,74,.25), 0 0 22px rgba(255,207,74,.35); }
+.atom.new::after { content: "New"; position: absolute; top: -8px; right: -8px; padding: 3px 6px; border-radius: 5px;
+                   background: #ffcf4a; color: #2a1d00; font: 800 9px/1 var(--font-body); letter-spacing: .06em; text-transform: uppercase; }
+.atom.review { border-color: var(--good); color: var(--good); background: rgba(61,220,132,.09); }
+.atom.known { border-color: #2c4636; color: #92cfa9; }
+.atom.lapse { border-color: var(--bad); color: var(--bad); background: rgba(255,95,87,.09); }
+.atom.unknown { border-style: dashed; border-color: var(--bad); color: var(--bad); }
+.atom.unreached { border-style: dashed; color: #5d626d; opacity: .7; }
+.atom.pop { animation: atompop .55s cubic-bezier(.2,1.6,.4,1); }
+.atom.shake { animation: atomshake .45s ease; }
+@keyframes atompop { 0% { transform: scale(.55) rotate(-8deg); } 60% { transform: scale(1.13) rotate(2deg); } 100% { transform: none; } }
+@keyframes atomshake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+.counts > span { position: relative; }
+.counts .learned.bump b { display: inline-block; animation: countbump .6s cubic-bezier(.2,1.6,.4,1); }
+.counts .learned.bump::after { content: attr(data-gain); position: absolute; left: 2px; top: -2px; color: #ffcf4a;
+                               font: 700 15px/1 var(--font-display); pointer-events: none; animation: floatup 1.4s ease-out forwards; }
+@keyframes countbump { 50% { transform: scale(1.45); color: #ffcf4a; } }
+@keyframes floatup { 0% { opacity: 0; transform: translateY(4px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-22px); } }
+.counts .streak b { color: #ff8a3d; }
+.counts .streak .ic { width: 15px; height: 15px; color: #ff8a3d; vertical-align: -2px; margin-right: 3px; }
+.counts .streak.pending b, .counts .streak.pending .ic { color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .switch::after, .tour-spot { transition: none; }
+  .atom.pop, .atom.shake, .counts .learned.bump b, .counts .learned.bump::after { animation: none; } }
 @media (max-width: 899px) {
   :root { --bs: min(560px, calc(100vw - 16px)); }
   .main { padding: 8px 8px 20px; gap: 10px; }
@@ -336,6 +377,7 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
     <span class="due" title="Groups to review now"><b id="nDue">0</b><i>due</i></span>
     <span class="new" title="New groups you can still start today"><b id="nNew">0</b><i>new</i></span>
     <span class="learned" title="Groups you've learned"><b id="nLearned">0</b><i>learned</i></span>
+    <span class="streak" id="streakChip" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.6 2.2c.4 3-1.2 4.7-2.7 6.3C8.4 10 7 11.6 7 14.3A5 5 0 0 0 12 19.5a5 5 0 0 0 5-5.2c0-1.6-.6-2.9-1.4-4 .1 1.3-.4 2.4-1.4 2.9.4-3.4-.9-7.3-1.6-11z"/><path fill="currentColor" opacity=".55" d="M12 21.8A7.3 7.3 0 0 1 4.7 14.5c0-2.2.8-3.9 1.8-5.3-.2 2.4.9 3.4 1.6 3.9a8 8 0 0 0-.1 1.2 4 4 0 0 0 8 .2c.6.7 1 1.5 1.1 2.4a7.3 7.3 0 0 1-5.1 4.9z"/></svg><b id="nStreak">0</b><i>day streak</i></span>
   </div>
   <div class="spacer"></div>
   <span class="savestate" id="saveState"></span>
@@ -361,6 +403,7 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
   <section class="side" aria-live="polite">
     <div class="prompt" id="prompt">Loading…</div>
     <div class="msg" id="msg"></div>
+    <div class="atoms" id="atoms" hidden></div>
     <div class="actions">
       <button class="btn step" id="btnBack" type="button" title="Back (←)" aria-label="Back" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6l-6 6 6 6"/></g></svg></button>
       <button class="btn step" id="btnFwd" type="button" title="Forward (→)" aria-label="Forward" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6l6 6-6 6"/></g></svg></button>
@@ -901,6 +944,10 @@ function normalizeSettings(st) {
   st.news = st.news && typeof st.news === "object" ? st.news : {};   // tour and update pieces seen (synced)
   st.history = st.history && typeof st.history === "object" ? st.history : {};   // puzzles done, by entry id (synced)
   st.puzzles = st.puzzles && typeof st.puzzles === "object" ? st.puzzles : {};   // whole puzzles done (synced)
+  if (!st.days || typeof st.days !== "object") {                   // puzzles done by day, for the streak (synced)
+    st.days = {};
+    for (const e of Object.values(st.history)) { const k = dayKey(new Date(e.t)); st.days[k] = (st.days[k] || 0) + 1; }
+  }
   return st;
 }
 const store = {
@@ -1608,6 +1655,17 @@ const cards = () => app.state.settings.mode === "cards" && !wholeMode();   // fl
 function updateCounts() {
   const c = sched.counts(), whole = wholeMode();
   $("nDue").textContent = c.due; $("nNew").textContent = c.newLeft; $("nLearned").textContent = c.learned;
+  const lc = document.querySelector(".counts .learned"), prev = app.lastLearned;
+  app.lastLearned = c.learned;
+  if (whole && prev !== undefined && c.learned > prev) {       // groups just acquired: the count jumps
+    lc.classList.remove("bump"); void lc.offsetWidth;
+    lc.dataset.gain = `+${c.learned - prev}`; lc.classList.add("bump");
+  }
+  const sk = streak();
+  $("streakChip").hidden = !sk.n;
+  $("nStreak").textContent = sk.n;
+  $("streakChip").classList.toggle("pending", !sk.done);
+  $("streakChip").title = sk.done ? `${sk.n} day${sk.n === 1 ? "" : "s"} in a row with a puzzle` : "Do a puzzle today to keep your streak";
   document.querySelector(".counts .learned i").textContent = whole ? "acquired" : "learned";
   document.querySelector(".counts .learned").title = whole ? "Crux groups you've acquired (you know them)" : "Groups you've learned";
   document.querySelector(".counts .new").title = whole ? "New puzzles you can still start today" : "New groups you can still start today";
@@ -1666,6 +1724,7 @@ function wholeCrux(P) {
 }
 function showDone() {
   app.cur = null; ui.live = false; ui.arrows = []; ui.render();
+  renderAtoms(null);
   const upcoming = app.deck.groups.map(g => sched.gs(g.sig)).filter(s => s && s.status !== "new").map(s => s.due).sort((a, b) => a - b)[0];
   const whole = wholeMode();
   const left = whole ? sched.newPuzzles().length : app.deck.groups.filter(g => !sched.gs(g.sig) && sched.active(g)).length;
@@ -1704,6 +1763,7 @@ function startPuzzle(group, c, whole) {
               positions: positionsOf(c.fen, c.t.u), finished: false, ok: null, stateName };
   // Its cruxes (their tempting moves, for where you might go wrong), in the background.
   if (whole) (app.pzCruxes.get(whole.id) || []).forEach(([, id]) => { if (!app.byId.has(id)) deckLoad.need(id); });
+  renderAtoms(app.cur);
   app.view = null;
   const pos = parseFen(c.fen), cur = app.cur;
   const lm = c.lm ? [sqIdx(c.lm.slice(0, 2)), sqIdx(c.lm.slice(2, 4))] : null;
@@ -1775,6 +1835,7 @@ function onUserMove(m) {
     ui.live = false;
     ui.set(after, [m.from, m.to]);
     ui.marks[m.to] = "ok"; ui.render();
+    if (cur.whole) liveAtoms(cur, cur.idx);
     if (isMate(after) || cur.idx >= cur.last || cur.idx + 1 >= cur.c.t.u.length) { cur.idx++; return finish(true); }
     cur.idx++;
     setTimeout(() => {                                 // the opponent's reply from the line
@@ -1892,15 +1953,91 @@ function gradeWhole(ok, how) {
   const r = st.puzzles[P.id] = rec || { n: 0, ok: 0 };
   r.n++; if (ok) r.ok++; r.last = now; r.at = ok ? -1 : f;
   cur.res = res;
+  const live = cur.atoms || {};
+  renderAtoms(cur, new Set(res.filter(x => x.k === "new" && live[x.g] !== "new").map(x => x.g)),
+              new Set(res.filter(x => x.k === "lapse" || x.k === "unknown").map(x => x.g)));
   hist.add(st, { t: now, id: P.id, p: 1, ok, how: how || (ok ? "solved" : "answer"), at: ok ? -1 : f, gs: res });
   store.save(st);
   app.sessionDone++; if (ok) app.sessionOk++;
   updateCounts();
   showAbout(cur);
 }
+/*
+ * A whole puzzle's crux groups as tiles, like elements: locked (?) until you play the crux's move,
+ * then acquired (gold, new to you), reviewed or known; at the end, the crux you went wrong at is
+ * missed (not acquired) or lost (you'd acquired it), and those after it weren't reached.
+ */
+function atomGroups(pid) {
+  const st = app.state, seen = new Map();
+  for (const [ply, cid] of app.pzCruxes.get(pid) || []) {
+    const g = app.groupOf.get(cid);
+    if (g && !st.suspended[g.sig] && !seen.has(g.sig)) seen.set(g.sig, { g, ply });
+  }
+  return [...seen.values()];
+}
+const ATOM_LABEL = { new: "Acquired", review: "Reviewed", known: "Known", lapse: "Lost", unknown: "Missed", unreached: "Not reached" };
+const ATOM_TITLE = { new: "acquired just now", review: "reviewed", known: "already acquired", lapse: "you'd acquired it, but missed it here: it comes back soon",
+                     unknown: "missed: not acquired", unreached: "not reached: you went wrong before its move" };
+/* You played a crux's move: its tiles unlock at once (what the grade will make of them). */
+function liveAtoms(cur, ply) {
+  const now = Date.now(), pop = new Set();
+  cur.atoms = cur.atoms || {};
+  for (const [k, cid] of app.pzCruxes.get(cur.c.id) || []) {
+    const g = app.groupOf.get(cid);
+    if (k !== ply || !g || app.state.suspended[g.sig] || cur.atoms[g.sig]) continue;
+    const s = sched.gs(g.sig);
+    cur.atoms[g.sig] = !s ? "new" : s.status !== "review" || s.due <= now ? "review" : "known";
+    pop.add(g.sig);
+  }
+  if (pop.size) renderAtoms(cur, pop);
+}
+function renderAtoms(cur, pop = new Set(), shake = new Set()) {
+  const el = $("atoms"), list = cur && cur.whole ? atomGroups(cur.c.id) : [];
+  if (!list.length) { el.hidden = true; el.innerHTML = ""; return; }
+  const res = cur.res ? new Map(cur.res.map(x => [x.g, x.k])) : null, live = cur.atoms || {};
+  const state = a => (res ? res.get(a.g.sig) || "unreached" : live[a.g.sig] || "locked");
+  const n = k => list.filter(a => state(a) === k).length, now = Date.now();
+  let head;
+  if (!res) {
+    const got = n("new");
+    head = `<span class="lead">${list.length === 1 ? "A crux group is" : `${list.length} crux groups are`} hidden in this puzzle</span>`
+      + (got ? `<span class="bit"><b>+${got}</b> acquired so far</span>` : `<span class="bit">find their moves to acquire them</span>`);
+  } else {
+    const got = n("new"), bits = [];
+    if (n("review")) bits.push(`<span class="bit"><b>${n("review")}</b> reviewed</span>`);
+    if (n("known")) bits.push(`<span class="bit"><b>${n("known")}</b> known</span>`);
+    if (n("lapse")) bits.push(`<span class="bit bad"><b>${n("lapse")}</b> lost</span>`);
+    if (n("unknown")) bits.push(`<span class="bit bad"><b>${n("unknown")}</b> missed</span>`);
+    if (n("unreached")) bits.push(`<span class="bit"><b>${n("unreached")}</b> not reached</span>`);
+    head = `<span class="gain${got ? "" : " zero"}">+${got}</span><span class="lead">${got === 1 ? "group" : "groups"} acquired</span>` + bits.join("");
+  }
+  const tiles = list.map(a => {
+    const t = state(a), locked = t === "locked", num = a.g.num + 1, move = a.ply / 2 + 1, s = sched.gs(a.g.sig);
+    const back = (t === "new" || t === "review") && res && s && s.due > now ? `; back in ${hist.dur(s.due - now)}` : "";
+    const cls = `atom ${t}${pop.has(a.g.sig) ? " pop" : ""}${shake.has(a.g.sig) ? " shake" : ""}`;
+    return locked
+      ? `<button type="button" class="${cls}" disabled title="A crux group: play its move to acquire it"><span class="az">?</span><span class="al">Locked</span></button>`
+      : `<button type="button" class="${cls}" data-g="${a.g.num}" title="Group ${num}, your move ${move}: ${ATOM_TITLE[t]}${back}">`
+        + `<span class="an">M${move}</span><span class="az">${num}</span><span class="al">${ATOM_LABEL[t]}</span></button>`;
+  }).join("");
+  el.innerHTML = `<div class="atomhead">${head}</div><div class="atomrow">${tiles}</div>`;
+  el.hidden = false;
+  el.querySelectorAll(".atom[data-g]").forEach(b => b.addEventListener("click", () => openProgress(app.deck.groups[+b.dataset.g])));
+}
+/* Days in a row with at least one puzzle (st.days: puzzles done, by day). */
+function dayKey(d) { return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
+function streak() {
+  const days = (app.state && app.state.days) || {}, d = new Date(), done = !!days[dayKey(d)];
+  if (!done) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (days[dayKey(d)]) { n++; d.setDate(d.getDate() - 1); }
+  return { n, done };
+}
 /* What a whole puzzle did to your groups, in a sentence or two. */
 function wholeText(cur) {
   const res = cur.res || [], n = k => res.filter(x => x.k === k).length, out = [];
+  // The tiles show each group; in words, only what they can't: a wrong move that isn't a crux.
+  if (atomGroups(cur.c.id).length) return !cur.ok && !n("lapse") && !n("unknown") ? "This move isn't one of the puzzle's cruxes, so no group counts as missed." : "";
   const plural = (x, one, many) => (x === 1 ? one : `${x} ${many}`);
   const pre = cur.ok ? "" : "Before that, ";      // a miss: what the moves you got right still earned
   if (n("new")) out.push(`${pre}${plural(n("new"), pre ? "a new crux group" : "A new crux group", "new crux groups")} acquired.`);
@@ -1991,7 +2128,7 @@ function showAboutWhole(cur, el) {
   const c = cur.c, seen = new Set();
   const themes = c.th.filter(t => !/^(short|long|veryLong|middlegame|endgame|opening|master|crushing|advantage|mate|oneMove)$/.test(t));
   let html = "";
-  for (const [ply, cid] of app.pzCruxes.get(c.id) || []) {
+  for (const [ply, cid] of atomGroups(c.id).length ? [] : app.pzCruxes.get(c.id) || []) {   // (the tiles show them)
     const g = app.groupOf.get(cid);
     if (!g || seen.has(g.sig)) continue;
     seen.add(g.sig);
@@ -2079,6 +2216,8 @@ const hist = {
     return o;
   },
   add(st, e) {
+    st.days = st.days || {};
+    st.days[today()] = (st.days[today()] || 0) + 1;      // for the streak
     st.history = st.history || {};
     const id = e.t.toString(36) + Math.random().toString(36).slice(2, 6);
     st.history[id] = e;
@@ -2906,6 +3045,7 @@ const sync = {
     for (const k of Object.keys(st.news || {})) if (st.news[k]) put("n:" + k, 1);   // tour / updates seen
     for (const [k, v] of Object.entries(st.history || {})) put("h:" + k, v);       // history entries
     for (const [k, v] of Object.entries(st.puzzles || {})) put("p:" + k, v);       // whole puzzles done
+    for (const [k, v] of Object.entries(st.days || {})) put("y:" + k, v);          // puzzles done by day (streak)
     put("o", st.settings);
     const d = st.daily || {};
     put("d:" + this.conf.device, { date: d.date, newDone: d.newDone || 0, newPuzzles: d.newPuzzles || 0, reviews: d.reviews || 0 });
@@ -2918,6 +3058,7 @@ const sync = {
             : type === "n" ? ((st.news || {})[key] ? 1 : undefined)
             : type === "h" ? (st.history || {})[key]
             : type === "p" ? (st.puzzles || {})[key]
+            : type === "y" ? (st.days || {})[key]
             : type === "d" ? (key === this.conf.device ? { date: st.daily.date, newDone: st.daily.newDone || 0, newPuzzles: st.daily.newPuzzles || 0, reviews: st.daily.reviews || 0 } : undefined)
             : undefined;
     return v === undefined ? null : v;
@@ -2933,6 +3074,7 @@ const sync = {
     else if (type === "n") { st.news = st.news || {}; setOrDel(st.news, c ? 1 : null); }
     else if (type === "h") { st.history = st.history || {}; setOrDel(st.history, c); }
     else if (type === "p") { st.puzzles = st.puzzles || {}; setOrDel(st.puzzles, c); }
+    else if (type === "y") { st.days = st.days || {}; setOrDel(st.days, c); }
     else if (type === "o" && c) st.settings = normalizeSettings({ settings: c }).settings;
   },
   /* Called before each save: whatever changed since the last save gets stamped and queued. */
@@ -3235,7 +3377,8 @@ const tour = {
           + "people of the puzzle's rating, would go wrong, but the puzzle's move wins. These are the moments players at that level really miss.<br><br>"
           + "Cruxes that teach the same idea form a <b>group</b>. Play a crux's move and you <b>acquire</b> its group: you know that idea. "
           + "Go wrong and you keep the groups of the moves you'd got right so far, but none after. Acquired groups come back at growing "
-          + "intervals, each in another puzzle that has it."
+          + "intervals, each in another puzzle that has it.<br><br>Beside the board, each puzzle's hidden groups are <b>tiles</b>: "
+          + "play a crux's move and its tile unlocks; gold means new to you."
         : "Each puzzle here is a <b>crux</b>: a moment in a lichess puzzle (or one of its side lines) "
           + "where <b>Maia</b>, an AI that plays like people of the puzzle's rating, would go wrong, but Stockfish's move wins. "
           + "These are the moments players at that level really miss.<br><br>"
