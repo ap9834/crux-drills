@@ -136,6 +136,14 @@ button, select, input { font: inherit; color: inherit; }
 .msg.good h3 { color: var(--good); } .msg.bad h3 { color: var(--bad); }
 .msg p { margin: 0; }
 .actions { display: flex; gap: 10px; }
+/* Drill or Puzzles: a two-way switch at the top of the side panel */
+.modeswitch { display: inline-flex; align-self: flex-start; padding: 3px; gap: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.modeswitch button { border: 0; background: none; color: var(--muted); font: 600 15px/1 var(--font-body); padding: 8px 16px; border-radius: 7px; cursor: pointer;
+                     display: inline-flex; align-items: center; gap: 7px; }
+.modeswitch button:hover { color: var(--ink); }
+.modeswitch button.on { background: var(--accent); color: #fff; }
+.modeswitch .badge { font: 700 11px/1 var(--font-mono); padding: 3px 6px; border-radius: 9px; background: rgba(255,255,255,.12); }
+.modeswitch .badge:empty { display: none; }
 /* Practising one group (from Progress): a bar saying so, and a smaller button for another of its puzzles */
 .focusbar { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border: 1px solid #5a4a12; border-radius: 8px;
             background: rgba(255,207,74,.07); color: #ffe08a; font-size: 14px; }
@@ -414,6 +422,10 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
     <div class="fenrow off" id="fenRow"><code id="fenText" title="The puzzle position"></code><button class="btn ib" id="btnCopyFen" type="button" title="Copy FEN" aria-label="Copy FEN"><span class="i-copy"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v8A1.5 1.5 0 0 0 5.5 15H9"/></g></svg></span><span class="i-done"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></g></svg></span><span class="lbl" id="lblCopy">Copy FEN</span></button></div>
   </div>
   <section class="side" aria-live="polite">
+    <div class="modeswitch" id="modeSwitch" role="group" aria-label="What you practise" hidden>
+      <button type="button" id="modeDrill" title="M: one crux at a time, straight on to the next">Drill</button>
+      <button type="button" id="modePuzzles" title="M: lichess puzzles whose crux groups you've all learned">Puzzles <span class="badge" id="pzReadyN"></span></button>
+    </div>
     <div class="focusbar" id="focusBar" hidden><span id="focusText"></span><button type="button" id="btnFocusExit">Back to regular puzzles</button></div>
     <div class="prompt" id="prompt">Loading…</div>
     <div class="msg" id="msg"></div>
@@ -462,11 +474,11 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
 <dialog id="dlgSettings">
   <form class="dlg" method="dialog">
     <h2>Settings</h2>
-    <div class="opt" id="rowPractice"><label for="optPractice">Practise<small>Whole lichess puzzles, or only their cruxes, one move each.</small></label>
-      <select id="optPractice"><option value="puzzles">Whole puzzles</option><option value="cruxes">Cruxes only</option></select></div>
+    <div class="opt" id="rowPractice"><label for="optPractice">Practise<small>Drill cruxes one move at a time, or puzzles whose groups you've all learned. Also the switch above the board (M).</small></label>
+      <select id="optPractice"><option value="cruxes">Drill cruxes</option><option value="puzzles">Puzzles</option></select></div>
     <div class="opt" id="rowMode"><label for="optMode">How you solve<small>Flashcards: solve it in your head, show the answer, then say if you had it.</small></label>
       <select id="optMode"><option value="play">Play the moves</option><option value="cards">Flashcards</option></select></div>
-    <div class="opt" id="rowAuto"><label for="optAuto">Next puzzle automatically<small>After a solve, the next puzzle starts on its own.</small></label><input class="switch" type="checkbox" id="optAuto"></div>
+    <div class="opt" id="rowAuto"><label for="optAuto">Straight on to the next<small>After a solve, the next crux comes at once (a puzzle, after a moment).</small></label><input class="switch" type="checkbox" id="optAuto"></div>
     <div class="opt" id="rowRating"><label>Rating<small id="ratingInfo"></small></label><b class="rval" id="ratingVal"></b>
       <div class="dual" id="ratingSlider">
         <div class="dtrack"><div class="dfill" id="ratingFill"></div></div>
@@ -489,6 +501,7 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
     <div class="opt"><label>Your progress<small>Back up, move or start over.</small></label>
       <span class="row nowrap"><button class="btn" type="button" id="btnExport">Export</button><button class="btn" type="button" id="btnImport">Import</button><button class="btn danger" type="button" id="btnResetAll">Reset</button></span></div>
     <input type="file" id="fileImport" accept=".js,.json,text/javascript,application/json" hidden>
+    <p class="hint" id="siteVersion" hidden></p>
     <div class="row"><button class="btn primary" value="ok" type="submit">Done</button></div>
   </form>
 </dialog>
@@ -930,7 +943,7 @@ const DEFAULT_SRS = {
 };
 /* Settings you can change: how you solve, auto-next, and four schedule knobs. The rest of DEFAULT_SRS is fixed. */
 const HISTORY_SIZES = [25, 50, 100, 250, 500, 1000];
-const DEFAULT_SETTINGS = { v: 3, historyMax: 100, practice: "puzzles", mode: "play", auto: false, engine: false, newPerDay: 20, rating: { lo: 600, hi: 3000 }, mainLine: false, srs: { ...DEFAULT_SRS } };
+const DEFAULT_SETTINGS = { v: 4, historyMax: 100, practice: "cruxes", mode: "play", auto: true, engine: false, newPerDay: 20, rating: { lo: 600, hi: 3000 }, mainLine: false, srs: { ...DEFAULT_SRS } };
 function normalizeSettings(st) {
   const old = st.settings || {}, srs = old.srs || {};
   const pick = (k, d) => (typeof srs[k] === "number" && isFinite(srs[k]) ? srs[k] : d);
@@ -938,12 +951,14 @@ function normalizeSettings(st) {
   const was = (v, oldDefault) => !old.v && v === oldDefault;
   const newPerDay = typeof old.newPerDay === "number" && !was(old.newPerDay, 3) ? old.newPerDay : DEFAULT_SETTINGS.newPerDay;
   const learnN = was(srs.learnN, 3) ? DEFAULT_SRS.learnN : pick("learnN", DEFAULT_SRS.learnN);
+  // v4 (drills first): everyone starts on drilling cruxes, going straight on to the next.
+  const v4 = (old.v || 0) < 4;
   st.settings = {
-    v: 3,
-    // What you practise: whole lichess puzzles (acquiring the groups of their cruxes), or single cruxes, one move each
-    practice: old.practice === "cruxes" ? "cruxes" : "puzzles",
+    v: 4,
+    // What you practise: drill cruxes (one move each), or puzzles (whole lichess puzzles whose crux groups you've learned)
+    practice: !v4 && old.practice === "puzzles" ? "puzzles" : "cruxes",
     mode: old.mode === "cards" ? "cards" : "play",
-    auto: !!old.auto,
+    auto: v4 ? true : !!old.auto,
     engine: !!old.engine,
     newPerDay,
     historyMax: HISTORY_SIZES.includes(+old.historyMax) ? +old.historyMax : 100,   // puzzles kept in History
@@ -1226,8 +1241,8 @@ const sched = {
     const d = this.daily();
     if (wholeMode()) return {
       due: this.dueList(now).length,
-      newLeft: Math.min(this.newPuzzlesLeft(), this.newPuzzles().length),
-      learned: app.deck.groups.filter(g => { const s = this.gs(g.sig); return s && s.status !== "new"; }).length   // acquired
+      newLeft: this.readyPuzzles().filter(id => !app.state.puzzles[id]).length,     // puzzles ready, not done yet
+      learned: app.deck.groups.filter(g => { const s = this.gs(g.sig); return s && s.status === "review"; }).length
     };
     return {
       due: this.dueList(now).length,
@@ -1264,6 +1279,28 @@ const sched = {
   /* ---- Whole puzzles (the default practice): you solve lichess puzzles, and every crux you get right
      acquires its group (you know it). A group that's due comes back as a puzzle holding one of its cruxes. */
   pzInRange(pid) { const { lo, hi } = ratingRange(), r = app.pz.get(pid); return r === undefined || ((!lo || r >= lo) && (!hi || r <= hi)); },
+  /* Puzzles mode: the lichess puzzles whose crux groups you've all learned (drilled), in range, in an order
+     shuffled daily - to put the ideas you drilled together. */
+  readyPuzzles() {
+    const st = app.state, day = today();
+    if (!app.pzOrder || app.pzOrder.day !== day) {
+      const key = new Map([...app.pz.keys()].map(id => [id, shuffleKey(id)]));
+      app.pzOrder = { day, list: [...app.pz.keys()].sort((a, b) => key.get(a) - key.get(b)) };
+    }
+    return app.pzOrder.list.filter(id => !app.pzFailed.has(id) && this.pzInRange(id) && this.pzReady(id));
+  },
+  pzReady(id) {
+    const st = app.state;
+    let n = 0;
+    for (const [, cid] of app.pzCruxes.get(id) || []) {
+      const g = app.groupOf.get(cid);
+      if (!g || st.suspended[g.sig]) continue;
+      const s = st.groups[g.sig];
+      if (!s || s.status !== "review") return false;     // a group you haven't learned (or are relearning)
+      n++;
+    }
+    return n > 0;
+  },
   /* Puzzles you haven't done, in range, with a crux group you haven't acquired: in an order shuffled daily. */
   newPuzzles() {
     const st = app.state, day = today();
@@ -1278,8 +1315,8 @@ const sched = {
     return Math.max(0, app.state.settings.newPerDay - (this.daily().newPuzzles || 0) - sync.othersToday().newPuzzles);
   },
   /* For a group that's due: a puzzle in range with one of its cruxes, the one you did longest ago. */
-  puzzleFor(g, avoid) {
-    const st = app.state, list = (app.pzOfGroup.get(g.sig) || []).filter(id => this.pzInRange(id) && !app.pzFailed.has(id));
+  puzzleFor(g, avoid, only) {
+    const st = app.state, list = (app.pzOfGroup.get(g.sig) || []).filter(id => this.pzInRange(id) && !app.pzFailed.has(id) && (!only || only.has(id)));
     if (!list.length) return null;
     const when = id => (st.puzzles[id] && st.puzzles[id].last) || 0;
     return list.sort((a, b) => (a === avoid) - (b === avoid) || when(a) - when(b) || shuffleKey(a) - shuffleKey(b))[0];
@@ -1287,18 +1324,20 @@ const sched = {
   /* What's next: {pid} a new puzzle, {pid, group} a puzzle for a due group, or {group, crux} for a due
      group with no puzzle in range (then its crux on its own). */
   nextWhole(now, ahead) {
-    const steps = this.stepsDue(now), reviews = this.reviewsDue(now).slice(0, this.reviewsLeft());
-    const fresh = this.newPuzzlesLeft() > 0 ? this.newPuzzles() : [];
-    const d = this.daily(), last = app.cur && app.cur.whole ? app.cur.c.id : null;
-    // As with groups: what you're learning first; then new puzzles, with a due review after every newRatio of them.
-    let g = steps[0] || null, pid = null;
-    if (!g && fresh.length && reviews.length && (d.sinceReview || 0) >= this.P().newRatio) g = reviews[0];
-    if (!g && fresh.length) pid = fresh[0];
-    if (!g && !pid) g = reviews[0] || this.soon(now, ahead);
-    if (pid) return { pid };
-    if (!g) return null;
-    const p = this.puzzleFor(g, last);
-    return p ? { pid: p, group: g } : { group: g, crux: this.pickCrux(g) };
+    // Puzzles mode: a puzzle for a learned group that's due, if one is ready; else one you haven't done; once
+    // you've done them all, the one you did longest ago. Groups you're learning are for drilling.
+    const st = app.state, last = app.cur && app.cur.whole ? app.cur.c.id : null;
+    const ready = this.readyPuzzles();
+    if (!ready.length) return null;
+    const only = new Set(ready);
+    for (const g of this.reviewsDue(now).slice(0, this.reviewsLeft())) {
+      const p = this.puzzleFor(g, last, only);
+      if (p) return { pid: p, group: g };
+    }
+    const fresh = ready.find(id => !st.puzzles[id] && id !== last);
+    if (fresh) return { pid: fresh };
+    const when = id => (st.puzzles[id] && st.puzzles[id].last) || 0;
+    return { pid: ready.filter(id => id !== last).sort((a, b) => when(a) - when(b))[0] || ready[0] };
   },
   /* A crux's own history (every try, wherever it was). */
   note(g, cid, ok, now) {
@@ -1470,16 +1509,16 @@ const ui = {
     this.drawArrows();
   },
   /* Slide a piece to its square, then show the position after the move. */
-  slide(m, after, last, done) {
+  slide(m, after, last, done, ms = 240) {
     const token = ++this.token;
     const end = () => { if (this.token !== token) return; this.set(after, last); if (done) done(); };
     const from = this.squares[this.cellOf(m.from)], to = this.squares[this.cellOf(m.to)];
     const pc = from && from.querySelector(".pc");
     if (!pc || matchMedia("(prefers-reduced-motion: reduce)").matches) { end(); return; }
     const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
-    pc.style.zIndex = 4; pc.style.transition = "transform .24s ease-in-out";
+    pc.style.zIndex = 4; pc.style.transition = `transform ${ms}ms ease-in-out`;
     requestAnimationFrame(() => { pc.style.transform = `translate(${b.left - a.left}px, ${b.top - a.top}px)`; });
-    setTimeout(end, 260);
+    setTimeout(end, ms + 20);
   },
   set(pos, last, flip) { this.token++; this.pos = pos; this.last = last || null; if (flip !== undefined) this.flip = flip; this.sel = -1; this.marks = {}; this.arrows = []; this.render(); },
   /* Arrows over the board (squares 0..63), drawn in board cells so they follow a flip. */
@@ -1631,7 +1670,7 @@ function ratingText(id) {
 function ratingRange() { const r = (app.state && app.state.settings.rating) || {}; return { lo: r.lo || 0, hi: r.hi || 0 }; }
 function mainLineOnly() { return !!(app.state && app.state.settings.mainLine) && !wholeMode(); }
 /* Whole lichess puzzles (the default), when the deck has them; else single cruxes. */
-function wholeMode() { return !!(app.state && app.state.settings.practice !== "cruxes" && app.pz && app.pz.size); }
+function wholeMode() { return !!(app.state && app.state.settings.practice === "puzzles" && app.pz && app.pz.size); }
 function inRatingRange(id, lo, hi, main = mainLineOnly()) {
   if (main && app.sideLine.has(id)) return false;
   const r = app.ratingOf.get(id);
@@ -1682,10 +1721,12 @@ function updateCounts() {
   $("nStreak").textContent = sk.n;
   $("streakChip").classList.toggle("pending", !sk.done);
   $("streakChip").title = sk.done ? `${sk.n} day${sk.n === 1 ? "" : "s"} in a row with a puzzle` : "Do a puzzle today to keep your streak";
-  document.querySelector(".counts .learned i").textContent = whole ? "acquired" : "learned";
-  document.querySelector(".counts .learned").title = whole ? "Crux groups you've acquired (you know them)" : "Groups you've learned";
-  document.querySelector(".counts .new").title = whole ? "New puzzles you can still start today" : "New groups you can still start today";
-  document.querySelector(".counts .due").title = whole ? "Groups to review now (each comes back in a puzzle that has it)" : "Groups to review now";
+  document.querySelector(".counts .learned i").textContent = "learned";
+  document.querySelector(".counts .learned").title = "Crux groups you've learned";
+  document.querySelector(".counts .new i").textContent = whole ? "puzzles" : "new";
+  document.querySelector(".counts .new").title = whole ? "Puzzles ready that you haven't done: all their crux groups learned" : "New groups you can still start today";
+  document.querySelector(".counts .due").title = "Groups to review now";
+  renderModeSwitch();
   $("session").textContent = app.sessionDone ? `This session: ${app.sessionOk} of ${app.sessionDone} solved` : "";
   const drill = app.focus && app.focus.drill;
   const engKey = (engine.available() ? " · <kbd>E</kbd> Stockfish" : "") + (app.focus ? ` · <kbd>G</kbd> ${drill ? "stop drilling" : "another with the group"}` : "");
@@ -1719,6 +1760,29 @@ function setActions(stage) {
   }
   renderFocus();
 }
+/* Drill or Puzzles: switch at once (whatever's on the board is left as it is: nothing is graded). */
+function setPractice(v) {
+  const s = app.state.settings;
+  if (s.practice === v) return;
+  s.practice = v;
+  store.save(app.state);
+  endFocus();
+  app.ahead = false;
+  nextPuzzle();
+}
+function renderModeSwitch() {
+  const has = app.pz && app.pz.size > 0;
+  $("modeSwitch").hidden = !has;
+  if (!has) return;
+  const whole = wholeMode();
+  $("modeDrill").classList.toggle("on", !whole); $("modePuzzles").classList.toggle("on", whole);
+  $("modeDrill").setAttribute("aria-pressed", String(!whole)); $("modePuzzles").setAttribute("aria-pressed", String(whole));
+  const n = sched.readyPuzzles().length;
+  $("pzReadyN").textContent = n ? String(n) : "";
+  $("modePuzzles").title = n ? `M: ${n} lichess puzzles whose crux groups you've all learned` : "M: no puzzles yet: a puzzle opens up once you've learned all its crux groups";
+}
+$("modeDrill").addEventListener("click", () => setPractice("cruxes"));
+$("modePuzzles").addEventListener("click", () => setPractice("puzzles"));
 /* The big button after a puzzle (and Enter): on to the next crux in a drill; otherwise back to regular puzzles. */
 function primaryNext() {
   if (app.focus && app.focus.drill) return focusNext();
@@ -1738,7 +1802,7 @@ function secondaryNext() {
 function focusItems(g) {
   if (app.focus && app.focus.drill) return { whole: false, ids: g.members };      // a drill: its cruxes, one move each
   const pz = (app.pzOfGroup.get(g.sig) || []).filter(id => !app.pzFailed.has(id));
-  if (wholeMode() && pz.length) return { whole: true, ids: pz };
+  if (pz.length) return { whole: true, ids: pz };                     // Its puzzles: the whole puzzles with it
   return { whole: false, ids: g.members };
 }
 function focusLeft(g, f) { return focusItems(g).ids.filter(id => !f.seen.has(id)).length; }
@@ -1769,6 +1833,7 @@ function renderFocus() {
       + (f.n && left ? ` · ${left} not seen` : "");
   } else if (g) $("focusText").innerHTML = `Practising <b>group ${g.num + 1}</b> only`;
 }
+const AUTO_CRUX_MS = 300, AUTO_PUZZLE_MS = 1600;
 function stopTimers() { clearTimeout(app.timer); clearTimeout(app.playTimer); clearTimeout(app.introTimer); app.timer = app.playTimer = app.introTimer = null; $("btnNext").textContent = "Next puzzle"; }
 function nextPuzzle() {
   stopTimers();
@@ -1788,7 +1853,7 @@ function resumeOrNext() {
     return nextPuzzle();
   }
   const g = r && r.g ? app.groupBySig.get(r.g) || null : null;
-  const ok = r && (r.whole === wholeMode() || (r.d && !r.whole)) && (r.whole ? app.pz.has(r.id) && !app.pzFailed.has(r.id)
+  const ok = r && (r.whole === wholeMode() || !!r.f) && (r.whole ? app.pz.has(r.id) && !app.pzFailed.has(r.id)
                                                    : !!g && (app.byId.has(r.id) || deckLoad.chunkOf.has(r.id)));
   if (!ok) return nextPuzzle();
   if (r.f && app.groupBySig.get(r.f)) app.focus = { sig: r.f, seen: new Set([r.id]), drill: !!r.d, n: 0, ok: 0 };
@@ -1834,7 +1899,17 @@ function showDone() {
   renderAtoms(null);
   const upcoming = app.deck.groups.map(g => sched.gs(g.sig)).filter(s => s && s.status !== "new").map(s => s.due).sort((a, b) => a - b)[0];
   const whole = wholeMode();
-  const left = whole ? sched.newPuzzles().length : app.deck.groups.filter(g => !sched.gs(g.sig) && sched.active(g)).length;
+  $("btnExtra").textContent = whole ? "Drill cruxes" : "Practise ahead";
+  if (whole) {
+    $("doneText").textContent = "No puzzles are ready yet. A puzzle opens up once you've learned every crux group in it, "
+      + "so drill cruxes first: each group you learn unlocks the puzzles built from it."
+      + (ratingRange().lo || ratingRange().hi ? " (Or widen the rating in Settings.)" : "");
+    $("done").hidden = false;
+    $("prompt").textContent = ""; $("prompt").className = "prompt";
+    setMsg("", ""); $("lines").hidden = true; $("fenRow").classList.add("off"); showEngineBox(false); setActions("none");
+    return;
+  }
+  const left = app.deck.groups.filter(g => !sched.gs(g.sig) && sched.active(g)).length;
   let txt = "No groups are due right now.";
   const rr = ratingRange(), main = mainLineOnly();
   if ((rr.lo || rr.hi || main) && !(whole ? [...app.pz.keys()].some(id => sched.pzInRange(id)) : app.deck.groups.some(g => membersInRange(g).length))) {
@@ -1884,8 +1959,9 @@ function startPuzzle(group, c, whole) {
     ui.set(intro.pos, null, c.s === "b");             // always from the solver's side
     app.introTimer = setTimeout(() => {
       if (app.cur !== cur || cur.finished) return;
-      ui.slide(intro.m, pos, [intro.m.from, intro.m.to], () => { if (app.cur === cur && !cur.finished) { ui.live = !cards(); ui.render(); } });
-    }, 500);
+      ui.slide(intro.m, pos, [intro.m.from, intro.m.to], () => { if (app.cur === cur && !cur.finished) { ui.live = !cards(); ui.render(); } },
+               whole ? 240 : 150);
+    }, whole ? 450 : 40);                             // a drill: the opponent's move at once, quickly
   } else {
     ui.live = !cards();
     ui.set(pos, lm, c.s === "b");
@@ -2018,12 +2094,14 @@ function finish(ok, tempt, played) {
   showLines(cur, ok ? cur.last + 1 : (cur.failAt || 0));
   if (!ok) autoplay(cur);
   $("btnNext").focus({ preventScroll: true });
-  if (ok && app.focus && app.focus.drill) {               // a drill: straight on to the next crux
+  // Straight on after a solve: a crux almost at once (you just saw it go green); a whole puzzle after a moment
+  // to see its groups.
+  if (ok && app.focus && app.focus.drill) {
     $("btnNext").textContent = "Next crux…";
-    app.timer = setTimeout(focusNext, 900);
+    app.timer = setTimeout(focusNext, AUTO_CRUX_MS);
   } else if (ok && app.state.settings.auto && !app.focus) {
-    $("btnNext").textContent = "Next puzzle…";
-    app.timer = setTimeout(nextPuzzle, 1500);
+    $("btnNext").textContent = cur.whole ? "Next puzzle…" : "Next crux…";
+    app.timer = setTimeout(nextPuzzle, cur.whole ? AUTO_PUZZLE_MS : AUTO_CRUX_MS);
   }
   renderFocus();
 }
@@ -2093,8 +2171,8 @@ function atomGroups(pid) {
   }
   return [...seen.values()];
 }
-const ATOM_LABEL = { new: "Acquired", review: "Reviewed", known: "Known", lapse: "Lost", unknown: "Missed", unreached: "Not reached" };
-const ATOM_TITLE = { new: "acquired just now", review: "reviewed", known: "already acquired", lapse: "you'd acquired it, but missed it here: it comes back soon",
+const ATOM_LABEL = { new: "Learned", review: "Reviewed", known: "Known", lapse: "Lost", unknown: "Missed", unreached: "Not reached" };
+const ATOM_TITLE = { new: "learned just now", review: "reviewed", known: "already acquired", lapse: "you'd acquired it, but missed it here: it comes back soon",
                      unknown: "missed: not acquired", unreached: "not reached: you went wrong before its move" };
 /* You played a crux's move: its tiles unlock at once (what the grade will make of them). */
 function liveAtoms(cur, ply) {
@@ -2118,8 +2196,8 @@ function renderAtoms(cur, pop = new Set(), shake = new Set()) {
   let head;
   if (!res) {
     const got = n("new");
-    head = `<span class="lead">${list.length === 1 ? "A crux group is" : `${list.length} crux groups are`} hidden in this puzzle</span>`
-      + (got ? `<span class="bit"><b>+${got}</b> acquired so far</span>` : `<span class="bit">find their moves to acquire them</span>`);
+    head = `<span class="lead">${list.length === 1 ? "A crux group you drilled is" : `${list.length} crux groups you drilled are`} in this puzzle</span>`
+      + `<span class="bit">${list.length === 1 ? "find its move" : "find their moves"}</span>`;
   } else {
     const got = n("new"), bits = [];
     if (n("review")) bits.push(`<span class="bit"><b>${n("review")}</b> reviewed</span>`);
@@ -2127,7 +2205,8 @@ function renderAtoms(cur, pop = new Set(), shake = new Set()) {
     if (n("lapse")) bits.push(`<span class="bit bad"><b>${n("lapse")}</b> lost</span>`);
     if (n("unknown")) bits.push(`<span class="bit bad"><b>${n("unknown")}</b> missed</span>`);
     if (n("unreached")) bits.push(`<span class="bit"><b>${n("unreached")}</b> not reached</span>`);
-    head = `<span class="gain${got ? "" : " zero"}">+${got}</span><span class="lead">${got === 1 ? "group" : "groups"} acquired</span>` + bits.join("");
+    head = (got ? `<span class="gain">+${got}</span><span class="lead">${got === 1 ? "group" : "groups"} learned</span>`
+                : `<span class="lead">${cur.ok ? "Solved: your groups held up" : "Its groups"}</span>`) + bits.join("");
   }
   const tiles = list.map(a => {
     const t = state(a), locked = t === "locked", num = a.g.num + 1, s = sched.gs(a.g.sig);
@@ -2302,7 +2381,7 @@ $("btnGroupMore").addEventListener("click", secondaryNext);
 $("btnFocusExit").addEventListener("click", () => { endFocus(); if (!app.cur || app.cur.finished) nextPuzzle(); });
 $("btnHad").addEventListener("click", () => judge(true));
 $("btnMissed").addEventListener("click", () => judge(false));
-$("btnExtra").addEventListener("click", () => { app.ahead = true; nextPuzzle(); });
+$("btnExtra").addEventListener("click", () => { if (wholeMode()) return setPractice("cruxes"); app.ahead = true; nextPuzzle(); });
 document.addEventListener("keydown", ev => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
   if (ev.target.id === "optEngine") { if (ev.key === " " || ev.key === "Enter") return; }   // the switch: shortcuts still work
@@ -2323,6 +2402,7 @@ document.addEventListener("keydown", ev => {
   else if (lower === "n") judge(false);
   else if (lower === "p") openProgress();
   else if (lower === "h") openHistory();
+  else if (lower === "m" && !$("modeSwitch").hidden) setPractice(wholeMode() ? "cruxes" : "puzzles");
   else if (lower === "g" && !$("focusRow").hidden) secondaryNext();
   else if (lower === "e" && !$("engineBox").hidden) setEngine(!engine.on);
 });
@@ -2443,6 +2523,10 @@ function openSettings() {
   $("optMode").value = s.mode; $("optAuto").checked = s.auto; $("optMainLine").checked = !!s.mainLine;
   $("optNew").value = s.newPerDay; $("optRevMax").value = s.srs.reviewsPerDay; $("optLearnN").value = s.srs.learnN;
   $("optSpacing").value = closestSpacing(s.srs.mod);
+  const v = window.CRUX_VERSION;                    // the app's git commit (publish_site.py puts it in)
+  $("siteVersion").hidden = !v;
+  if (v) $("siteVersion").textContent = `App version ${v.commit}: ${v.subject} (${new Date(v.at * 1000).toLocaleDateString()})`
+    + (v.changed ? ", with changes not committed yet" : "");
   $("optPractice").value = s.practice;
   practiceShown();
   fillRating(s.rating);
@@ -2457,7 +2541,7 @@ function practiceShown() {
   $("rowPractice").hidden = !app.pz.size;
   $("rowMode").hidden = $("rowMainLine").hidden = !cruxes;
   $("rowAuto").hidden = cruxes && $("optMode").value === "cards";
-  $("lblNew").textContent = cruxes ? "New groups per day" : "New puzzles per day";
+  $("lblNew").textContent = "New groups per day";
 }
 $("optPractice").addEventListener("change", () => { practiceShown(); ratingShown(); });
 $("optMode").addEventListener("change", practiceShown);
@@ -2717,11 +2801,7 @@ function renderProgress() {
   let due = 0;
   for (const st of stats.values()) { c[st.status]++; if (st.due) due++; }
   const total = groups.length || 1, pct = x => (100 * x / total).toFixed(2) + "%";
-  const acq = c.review + c.learning + c.relearn;
-  $("progSummary").innerHTML = wholeMode()
-    ? `<b>${acq}</b> of ${groups.length} groups acquired (${Math.round(100 * acq / total)}%) · `
-      + `${c.learning + c.relearn} of them relearning · ${c.new} not acquired yet · ${due} due now`
-    : `<b>${c.review}</b> of ${groups.length} groups learned (${Math.round(100 * c.review / total)}%) · `
+  $("progSummary").innerHTML = `<b>${c.review}</b> of ${groups.length} groups learned (${Math.round(100 * c.review / total)}%) · `
       + `${c.learning + c.relearn} in progress · ${c.new} new · ${due} due now`;
   $("progBar").innerHTML = `<span class="seg review" style="width:${pct(c.review)}"></span>`
     + `<span class="seg learning" style="width:${pct(c.learning)}"></span><span class="seg relearn" style="width:${pct(c.relearn)}"></span>`;
@@ -2746,15 +2826,16 @@ function showGroupDetail(g) {
   app.progSel = g;
   document.querySelectorAll("#progTiles .tile").forEach(t => t.classList.toggle("sel", +t.dataset.num === g.num));
   const st = groupStats(g), s = st.s;
-  const state = { new: wholeMode() ? `Not acquired yet: ${(app.pzOfGroup.get(g.sig) || []).length} puzzles have it` : "New: starts with its primers", learning: `Learning (${s ? s.step : 0} of ${Math.max(1, Math.min(sched.P().learnN, g.members.length))} solved)`,
+  const state = { new: "New: drill it to learn it", learning: `Learning (${s ? s.step : 0} of ${Math.max(1, Math.min(sched.P().learnN, g.members.length))} solved)`,
                   relearn: "Relearning after a miss", review: `Learned: reviewed every ${s ? s.interval : 1} day${s && s.interval === 1 ? "" : "s"}` }[st.status];
   const parts = [`<h3>Group ${g.num + 1}</h3>`, `<p>${state}${s && st.status !== "new" ? ` · next ${whenText(s.due)}` : ""}</p>`,
     `<p>${g.members.length} ${wholeMode() ? "cruxes" : "puzzles"}, ${st.seenPuzzles} of them seen · ${st.n ? `solved ${st.ok} of ${st.n} tries` : "not tried yet"}</p>`];
   if (s && s.carried) parts.push(`<p class="hint">Its puzzles were in other groups before: their progress carried over.</p>`);
   const susp = !!app.state.suspended[g.sig];
   if (susp) parts.push(`<p class="hint">Suspended: it doesn't come up in practice.</p>`);
-  parts.push(`<div class="row"><button class="btn primary" type="button" id="btnPractiseGroup">Practise this group now</button>`
-    + `<button class="btn" type="button" id="btnDrillGroup" title="Only its cruxes, one move each, straight on to the next">Drill its cruxes</button>`
+  const npz = (app.pzOfGroup.get(g.sig) || []).length;
+  parts.push(`<div class="row"><button class="btn primary" type="button" id="btnDrillGroup" title="Its cruxes, one move each, straight on to the next">Drill this group</button>`
+    + `<button class="btn" type="button" id="btnPractiseGroup" title="The lichess puzzles with one of its cruxes, one at a time"${npz ? "" : " hidden"}>Its puzzles (${npz})</button>`
     + `<button class="btn" type="button" id="btnSuspend" title="Leave this group out of practice, or bring it back">${susp ? "Unsuspend" : "Suspend"}</button>`
     + `<button class="btn danger" type="button" id="btnResetGroup" title="Forget your progress on this group: it starts again as new">Reset</button></div>`);
   $("progDetail").innerHTML = parts.join("");
@@ -3500,29 +3581,24 @@ const kb = text => (touchOnly() ? "" : text);
 const tour = {
   open: false, i: 0, list: [], isNews: false,
   steps: [
-    { title: "Welcome to Crux Drills", text: () => wholeMode()
-        ? "You solve <b>lichess puzzles</b>. Hidden in each are its <b>cruxes</b>: the moves where <b>Maia</b>, an AI that plays like "
-          + "people of the puzzle's rating, would go wrong, but the puzzle's move wins. These are the moments players at that level really miss.<br><br>"
-          + "Cruxes that teach the same idea form a <b>group</b>. Play a crux's move and you <b>acquire</b> its group: you know that idea. "
-          + "Go wrong and you keep the groups of the moves you'd got right so far, but none after. Acquired groups come back at growing "
-          + "intervals, each in another puzzle that has it.<br><br>Beside the board, each puzzle's hidden groups are <b>tiles</b>: "
-          + "play a crux's move and its tile unlocks; gold means new to you."
-        : "Each puzzle here is a <b>crux</b>: a moment in a lichess puzzle (or one of its side lines) "
-          + "where <b>Maia</b>, an AI that plays like people of the puzzle's rating, would go wrong, but Stockfish's move wins. "
-          + "These are the moments players at that level really miss.<br><br>"
-          + "Cruxes that teach the same idea form a <b>group</b> (Maia checks that practising one helps with the others). "
-          + "You learn the idea, not one puzzle: solve a group's first puzzle and it's learned; miss it and you get other puzzles "
-          + "of the group until it sticks. Learned groups come back at growing intervals." },
+    { title: "Welcome to Crux Drills", text: () => "Every lichess puzzle turns on a few <b>cruxes</b>: the moves where <b>Maia</b>, an AI "
+        + "that plays like people of the puzzle's rating, would go wrong, but the puzzle's move wins. These are the moments players "
+        + "at that level really miss.<br><br>Here you <b>drill</b> them: one move each, straight on to the next. Cruxes that teach the "
+        + "same idea form a <b>group</b>: get one right and the group is learned; miss it and more of its cruxes come until it sticks. "
+        + "Learned groups come back at growing intervals.<br><br>Then <b>puzzles</b> put the ideas together: a lichess puzzle opens up "
+        + "once you've learned every crux group in it." },
     { target: ".boardwrap", title: "Find the move", text: () => cards()
         ? "Your opponent moves first. Then solve it in your head, show the answer, and say whether you had it."
         : wholeMode() ? "Your opponent moves first. Then play the winning moves: drag or tap a piece. Get one right and they reply, until the puzzle is won."
-        : "Your opponent moves first. Then play the move that matters: drag or tap a piece. One move, and you know." },
+        : "Your opponent moves first. Then play the move that matters: drag or tap a piece. Right, and the next crux comes at once." },
+    { target: ".modeswitch", when: () => app.pz && app.pz.size > 0, title: "Drill, then puzzles",
+      text: () => "<b>Drill</b> cruxes to learn their groups. <b>Puzzles</b> gives you the lichess puzzles whose groups you've all learned "
+        + "(the number on it: how many are ready), to use the ideas in a whole puzzle. Switch any time." + kb(" Shortcut: M.") },
     { target: ".actions", title: "Stuck?", text: () => `<b>Show answer</b>${kb(" (A)")} counts as a miss. After each puzzle, step through the solution `
         + `with ‹ ›${kb(" or the arrow keys")}, copy the position's FEN, and go on to the next puzzle.`
         + (engine.available() ? ` You can also play moves on the board and switch on <b>Stockfish</b>${kb(" (E)")} to analyse, as on lichess.` : "") },
     { target: ".counts", title: "Today", text: () => wholeMode()
-        ? "<b>Due</b>: groups to review now (each comes back in a puzzle that has it). <b>New</b>: new puzzles you can still do today. "
-          + "<b>Acquired</b>: crux groups you know."
+        ? "<b>Due</b>: groups to review now. <b>Puzzles</b>: puzzles ready that you haven't done. <b>Learned</b>: groups you know."
         : "<b>Due</b>: groups to review now. <b>New</b>: groups you can still start today. <b>Learned</b>: groups you know." },
     { target: "#btnHistory", title: "History", text: () => "Your last puzzles, newest first: how each went, and where its group "
         + "stood in the spaced repetition before and after. <b>Again</b> replays one." + kb(" Shortcut: H.") },
@@ -3530,7 +3606,7 @@ const tour = {
         + "Tap one to practise it, suspend it or start it over." + kb(" Shortcut: P.") },
     { target: "#btnSettings", title: "Settings", text: () => "Slide the <b>rating</b> to the range you want, from beginner to grandmaster "
         + `(${ratingLabel(ratingRange().lo, ratingRange().hi).replace("Up to", "up to").replace("All ratings", "all ratings")} now), `
-        + "practise <b>whole puzzles</b> or just their <b>cruxes</b> (one move each, with flashcards if you like), set new puzzles per day and review spacing, back up your progress, "
+        + "drill with flashcards if you like, set new groups per day and review spacing, back up your progress, "
         + "and see <b>What's new</b>." + kb(" Shortcut: S.") },
     { target: "#btnSettings", when: () => sync.available(), title: "Sync your devices",
       text: () => (sync.on() ? "Sync is on here. " : "")
@@ -3576,11 +3652,15 @@ const tour = {
       text: () => "Some cruxes come from side lines: Maia, an AI that plays like people, defends differently from the lichess puzzle, "
         + "and a new crux comes up there. In <b>Settings</b>, turn on <b>Main line only</b> to practise only the cruxes on the puzzles' own lines. "
         + "It works offline and syncs with your other devices." },
-    { id: "whole-puzzles", when: () => app.pz && app.pz.size > 0, target: ".counts", title: "Whole puzzles now",
+    { id: "whole-puzzles", when: () => false,      // superseded by "drills-first" target: ".counts", title: "Whole puzzles now",
       text: () => "You now solve whole <b>lichess puzzles</b>, and every crux you get right in one <b>acquires</b> its group: "
         + "you know that idea. Go wrong and you keep the groups of the moves you'd got right so far, but none after. "
         + "A group that's due comes back in another puzzle that has it. Every group you'd practised before counts as acquired, "
-        + "on the schedule it had.<br><br>Prefer the old way? In <b>Settings</b>, choose <b>Cruxes only</b>: one move each, the one that matters." }
+        + "on the schedule it had.<br><br>Prefer the old way? In <b>Settings</b>, choose <b>Cruxes only</b>: one move each, the one that matters." },
+    { id: "drills-first", when: () => app.pz && app.pz.size > 0, target: ".modeswitch", title: "Drills first",
+      text: () => "Crux Drills now starts where its name says: <b>drilling cruxes</b>, one move each, straight on to the next almost at once. "
+        + "Each group you learn by drilling unlocks the <b>puzzles</b> built from it: switch with this button" + kb(" (or M)")
+        + " to put the ideas together. Puzzles only gives you lichess puzzles whose crux groups you've all learned." }
   ],
   applies(s) { return !s.when || s.when(); },
   /* What's been shown is kept with the progress (state.news: "tour" and each update's id), so it
