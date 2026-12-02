@@ -502,6 +502,30 @@ details.more > summary:hover { color: var(--ink); }
   .side { width: auto; flex: 1 1 auto; max-height: 100%; }
   .counts i { display: none; }
 }
+
+/* History: one card per entry - what happened, then its board, with its group and buttons beside it */
+.hcard { border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0 0 10px;
+         background: #0b0c0f; display: flex; flex-direction: column; gap: 8px; }
+.hcard.ok { border-left-color: var(--good); } .hcard.bad { border-left-color: var(--bad); }
+.htop { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.htop .hsub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hbody { display: flex; gap: 14px; align-items: flex-start; }
+.hside { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.hthumb { flex: none; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 4px; line-height: 0; }
+.hthumb:hover .mini, .hthumb:focus-visible .mini { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mini { position: relative; display: inline-block; width: 200px; height: 200px; border-radius: 4px; overflow: hidden;
+        background: repeating-conic-gradient(var(--dark-sq) 0 25%, var(--light-sq) 0 50%) 0 0 / 25% 25%; }
+.mini i { position: absolute; width: 12.5%; height: 12.5%; }
+.mini i.pc { inset: auto; background-position: center; background-size: 100%; background-repeat: no-repeat; }
+.mini i.lm { background: rgba(255, 214, 0, .38); }
+.hbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.hbtns .btn { padding: 6px 14px; font-size: 14px; }
+@media (max-width: 640px) {
+  .hcard { padding: 9px 10px; }
+  .hbody { gap: 10px; }
+  .mini { width: min(168px, 46vw); height: min(168px, 46vw); }
+  .hbtns { flex-direction: column; align-items: stretch; }
+}
 </style>
 </head>
 <body>
@@ -2168,9 +2192,13 @@ function resumeOrNext() {
 }
 /* Starts a puzzle (a crux, or with whole, a whole lichess puzzle), once its part of the deck is in
    (on the website it may still be downloading). */
-function startWhenLoaded(group, id, whole = false) {
+function startWhenLoaded(group, id, whole = false, review = false) {
+  // review: false, or the half-move to open at (0: the start) - a look, nothing counted
   const get = () => (whole ? app.pzById : app.byId).get(id);
-  const go = x => (whole ? startPuzzle(group, wholeCrux(x), x) : startPuzzle(group, x));
+  const go = x => {
+    whole ? startPuzzle(group, wholeCrux(x), x) : startPuzzle(group, x);
+    if (review !== false) { app.cur.review = true; app.cur.reviewAt = +review || 0; finish(false); }   // just looking: nothing counted
+  };
   if (get()) return go(get());
   const ticket = app.waiting = {};
   $("prompt").textContent = "Loading the puzzle…"; $("prompt").className = "prompt";
@@ -2383,6 +2411,13 @@ function finish(ok, tempt, played) {
   clearTimeout(app.introTimer);
   showEngineBox(true);
   $("fenText").textContent = cur.c.fen; $("fenRow").classList.remove("off");
+  if (cur.review) {                                   // from History: a look, not a try
+    setVerdict("", "Review", cur.reviewAt ? "Where you went wrong. Not counted: step through with ‹ ›, or play moves to explore."
+                                          : "Not counted. Step through it with ‹ › or play moves to explore.");
+    setActions("after");
+    showLines(cur, cur.reviewAt || 0);
+    return;
+  }
   if (cards()) {                                      // flashcards: show the answer, then you say how it went
     setVerdict("", "The answer", `${endNote(cur)}Did you have it?`);
     setActions("judge");
@@ -2715,7 +2750,7 @@ document.addEventListener("keydown", ev => {
   else if (lower === "n") judge(false);
   else if (lower === "p") openProgress();
   else if (lower === "h") openHistory();
-  else if (k === "?") openHelp();
+  else if (k === "?" || (k === "/" && ev.shiftKey)) { ev.preventDefault(); ev.stopPropagation(); openHelp(); }
   else if (lower === "m" && !$("modeSwitch").hidden) setPractice(wholeMode() ? "cruxes" : "puzzles");
   else if (lower === "g" && !$("focusRow").hidden) secondaryNext();
   else if (lower === "e" && !$("engineBox").hidden) setEngine(!engine.on);
@@ -2755,18 +2790,18 @@ const hist = {
     return d < 60 ? `${d} day${d === 1 ? "" : "s"}` : d < 700 ? `${Math.round(d / 30)} months` : `${(d / 365).toFixed(1)} years`;
   },
   before(b, whole) {
-    if (!b || b.st === "new") return whole ? "Not acquired" : "New group";
+    if (!b || b.st === "new") return "New group";
     if (b.st === "learning") return `Learning (${b.step} of ${b.need})`;
     if (b.st === "relearn") return "Relearning";
     return `Review (every ${this.dur(b.iv * DAY)})`;
   },
   after(a, whole) {
     if (!a) return "";
-    if (a.st === "new") return "Not acquired";
+    if (a.st === "new") return "Not learned";
     const back = a.inMs !== undefined ? ` · back in ${this.dur(a.inMs)}` : "";
     if (a.st === "learning") return `Learning (${a.step} of ${a.need})${back}`;
     if (a.st === "relearn") return `Relearning${back}`;
-    return `${whole ? "Acquired" : "Learned"}${back}`;
+    return `Learned${back}`;
   },
   result(e) {
     const [kind, mv] = String(e.how).split(":");
@@ -2779,6 +2814,31 @@ function dayName(t) {
   if (d.toDateString() === now.toDateString()) return "Today";
   if (d.toDateString() === y.toDateString()) return "Yesterday";
   return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+}
+/* A small board: a position from the solver's side, the move that led to it marked. */
+function miniBoard(pos, last, flip) {
+  const at = sq => { const f = sq & 7, r = sq >> 3; return flip ? [7 - f, r] : [f, 7 - r]; };
+  let html = "";
+  for (const sq of last || []) { const [x, y] = at(sq); html += `<i class="lm" style="left:${x * 12.5}%;top:${y * 12.5}%"></i>`; }
+  for (let sq = 0; sq < 64; sq++) {
+    const p = pos.b[sq];
+    if (!p) continue;
+    const [x, y] = at(sq);
+    html += `<i class="pc ${pcClass(p)}" style="left:${x * 12.5}%;top:${y * 12.5}%"></i>`;
+  }
+  return `<span class="mini">${html}</span>`;
+}
+/* The position a History entry is about: a crux's (the one move); in a whole puzzle you went wrong in,
+   the position where you did (your move N); else the puzzle's start, after the opponent's first move. */
+function historyPosition(e) {
+  const c = e.p ? (app.pzById.get(e.id) && wholeCrux(app.pzById.get(e.id))) : app.byId.get(e.id);
+  if (!c) return `<span class="mini"></span>`;
+  try {
+    const ps = positionsOf(c.fen, c.t.u.slice(0, e.p && e.at > 0 ? e.at : 0));
+    const k = ps.length - 1, sq = u => FILES.indexOf(u[0]) + 8 * (+u[1] - 1);
+    const last = k > 0 ? ps[k].last : c.lm ? [sq(c.lm.slice(0, 2)), sq(c.lm.slice(2, 4))] : null;
+    return miniBoard(ps[k].pos, last, c.s === "b");
+  } catch (e2) { return `<span class="mini"></span>`; }
 }
 function renderHistory() {
   const all = hist.list(), max = app.state.settings.historyMax;
@@ -2795,21 +2855,25 @@ function renderHistory() {
         const g = app.groupBySig.get(x.g);
         return `<div class="hsrs">${g ? `Group ${g.num + 1}` : "A group no longer in the set"}: ${escapeHtml(hist.before(x.b, true))} <span class="arrow">→</span> ${escapeHtml(hist.after(x.a, true))}</div>`;
       }).join("");
-      html += `<div class="hrow"><span class="htime">${time}</span><div class="hmain">`
-        + `<div><span class="hres ${e.ok ? "ok" : "bad"}">${e.ok ? "✓" : "✗"} ${escapeHtml(hist.result(e))}${!e.ok && e.at >= 0 ? ` (your move ${e.at / 2 + 1})` : ""}</span></div>`
-        + `<div class="hsub"><span class="htime2">${time} · </span>Puzzle ${escapeHtml(e.id)}${pr ? ` · rated ${pr}` : ""}</div>`
-        + (gs || `<div class="hsrs">No crux group reached</div>`) + `</div>`
-        + (pr ? `<button class="btn" type="button" data-i="${i}" title="Do this puzzle again">Again</button>` : "<span></span>")
-        + `</div>`;
+      html += `<div class="hcard ${e.ok ? "ok" : "bad"}"><div class="htop">`
+        + `<span class="hres ${e.ok ? "ok" : "bad"}">${e.ok ? "✓" : "✗"} ${escapeHtml(hist.result(e))}${!e.ok && e.at >= 0 ? ` (your move ${e.at / 2 + 1})` : ""}</span>`
+        + `<span class="hsub">${time} · Puzzle ${escapeHtml(e.id)}${pr ? ` · rated ${pr}` : ""}</span></div>`
+        + `<div class="hbody"><button type="button" class="hthumb" data-v="${i}" title="${!e.ok && e.at >= 0 ? "Where you went wrong" : "The puzzle"}: look at it again (not counted)">${historyPosition(e)}</button>`
+        + `<div class="hside">${gs || `<div class="hsrs">No crux group reached</div>`}`
+        + (pr ? `<span class="hbtns"><button class="btn" type="button" data-v="${i}" title="Look at it again: not counted">View</button>`
+              + `<button class="btn" type="button" data-i="${i}" title="Do this puzzle again: counts">Again</button></span>` : "")
+        + `</div></div></div>`;
       return;
     }
     const g = app.deck.groups.find(x => x.sig === e.g), r = app.ratingOf.get(e.id);
-    html += `<div class="hrow"><span class="htime">${time}</span><div class="hmain">`
-      + `<div><span class="hres ${e.ok ? "ok" : "bad"}">${e.ok ? "✓" : "✗"} ${escapeHtml(hist.result(e))}</span></div>`
-      + `<div class="hsub"><span class="htime2">${time} · </span>${g ? `Group ${g.num + 1}` : "A group no longer in the set"}${r ? ` · ${ratingText(e.id)}` : ""}</div>`
-      + `<div class="hsrs">${escapeHtml(hist.before(e.b))} <span class="arrow">→</span> ${escapeHtml(hist.after(e.a))}</div></div>`
-      + (g ? `<button class="btn" type="button" data-i="${i}" title="Practise this puzzle again">Again</button>` : "<span></span>")
-      + `</div>`;
+    html += `<div class="hcard ${e.ok ? "ok" : "bad"}"><div class="htop">`
+      + `<span class="hres ${e.ok ? "ok" : "bad"}">${e.ok ? "✓" : "✗"} ${escapeHtml(hist.result(e))}</span>`
+      + `<span class="hsub">${time} · ${g ? `Group ${g.num + 1}` : "A group no longer in the set"}${r ? ` · ${ratingText(e.id)}` : ""}</span></div>`
+      + `<div class="hbody"><button type="button" class="hthumb" data-v="${i}" title="Look at it again (not counted)">${historyPosition(e)}</button>`
+      + `<div class="hside"><div class="hsrs">${escapeHtml(hist.before(e.b))} <span class="arrow">→</span> ${escapeHtml(hist.after(e.a))}</div>`
+      + (g ? `<span class="hbtns"><button class="btn" type="button" data-v="${i}" title="Look at it again: not counted">View</button>`
+             + `<button class="btn" type="button" data-i="${i}" title="Practise it again: counts">Again</button></span>` : "")
+      + `</div></div></div>`;
   });
   $("histList").innerHTML = html;
   $("histList").querySelectorAll("button[data-i]").forEach(b => b.addEventListener("click", () => {
@@ -2818,6 +2882,13 @@ function renderHistory() {
     endFocus();
     if (e.p) startWhenLoaded(null, e.id, true);
     else if (g) startWhenLoaded(g, e.id);
+  }));
+  $("histList").querySelectorAll("[data-v]").forEach(b => b.addEventListener("click", () => {
+    const e = all[+b.dataset.v], g = app.deck.groups.find(x => x.sig === e.g);
+    if (!(e.p ? app.pz.has(e.id) : g)) return;
+    $("dlgHistory").close();
+    endFocus();
+    startWhenLoaded(e.p ? null : g, e.id, !!e.p, e.p && !e.ok && e.at > 0 ? e.at : 0);
   }));
 }
 function openHistory() {
