@@ -2363,9 +2363,7 @@ function onUserMove(m) {
 const DRAW_WHY = { "=s": "stalemate", "=m": "too little material is left to mate", "=r": "it repeats the position a third time", "=f": "the fifty-move rule" };
 function drawAtOnce(m) { return DRAW_WHY[m.u.find(x => x[0] === "=")] || ""; }
 /* Where the puzzle stops: a note when more than one move wins from there. */
-function endNote(cur) {
-  return cur.c.t.c && cur.c.t.c.length > 1 ? `Then ${cur.c.t.c.map(escapeHtml).join(" and ")} both win: puzzle over. ` : "";
-}
+function endNote(cur) { return ""; }   // (where the line stops because two moves win: the END mark in the solution shows it)
 /* In a whole puzzle, where you went wrong: the crux there (if it is one), for its tempting moves. */
 function setTempting(cur) {
   const k = (app.pzCruxes.get(cur.c.id) || []).find(x => x[0] === cur.failAt), cx = k && app.byId.get(k[1]);
