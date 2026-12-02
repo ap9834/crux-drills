@@ -1,0 +1,14 @@
+{
+ "app": {
+  "commit": "87668cc",
+  "subject": "added flaggin functionality",
+  "at": 1796250771,
+  "changed": false
+ },
+ "scripts": {
+  "commit": "31b3e2d",
+  "subject": "review_flags: clearer setup errors",
+  "at": 1796251577
+ },
+ "published": 1796252531
+}

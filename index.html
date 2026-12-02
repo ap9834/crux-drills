@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Crux Drills</title>
+<script>window.CRUX_VERSION = {"commit": "87668cc", "subject": "added flaggin functionality", "at": 1796250771, "changed": false};</script>
 <script>window.CRUX_DECK_URL = "deck/index.json";</script>
 <script>window.CRUX_ENGINE = "engine/stockfish-19-lite-single.js";</script>
+<script>window.CRUX_FLAGS = "https://script.google.com/macros/s/AKfycby69_MJSwBs9jFqUpzoIxy5xLRyON5SGxIhfqYJm7Z7YmuBjNGBbb_KfWcZSLtvZ2e-bg/exec";</script>
 <script>window.CRUX_SYNC = "https://crux-sync.ap9834.workers.dev";</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#000000">
@@ -152,6 +154,10 @@ button, select, input { font: inherit; color: inherit; }
 .focusbar button { margin-left: auto; flex: none; background: var(--panel); border: 1px solid #5a4a12; border-radius: 7px;
                    padding: 5px 10px; color: var(--ink); font: 600 13px/1 var(--font-body); cursor: pointer; }
 .focusbar button:hover { border-color: #ffcf4a; }
+.focusbar .flagbtn + button { margin-left: 0; }
+.focusbar .flagbtn { color: #ffcf4a; }
+.focusbar .flagbtn.on { background: #ffcf4a; border-color: #ffcf4a; color: #1a1400; }
+#focusText { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .focusrow { display: flex; margin-top: -4px; }
 .focusrow .btn { padding: 7px 14px; font-size: 14px; border-color: #5a4a12; color: #ffe08a; }
 .focusrow .btn:hover { border-color: #ffcf4a; }
@@ -562,7 +568,7 @@ details.more > summary:hover { color: var(--ink); }
     <div class="fenrow off" id="fenRow"><code id="fenText" title="The puzzle position"></code><button class="btn ib" id="btnCopyFen" type="button" title="Copy FEN" aria-label="Copy FEN"><span class="i-copy"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v8A1.5 1.5 0 0 0 5.5 15H9"/></g></svg></span><span class="i-done"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></g></svg></span><span class="lbl" id="lblCopy">Copy FEN</span></button></div>
   </div>
   <section class="side" aria-live="polite">
-    <div class="focusbar" id="focusBar" hidden><span id="focusText"></span><button type="button" id="btnFocusExit">Back to regular puzzles</button></div>
+    <div class="focusbar" id="focusBar" hidden><span id="focusText"></span><button type="button" id="btnFlag" class="flagbtn" hidden></button><button type="button" id="btnFocusExit">Back to regular puzzles</button></div>
     <div class="statusrow">
       <div class="prompt" id="prompt">Loading…</div>
       <div class="modeswitch" id="modeSwitch" role="group" aria-label="What you practise" hidden>
@@ -681,6 +687,8 @@ details.more > summary:hover { color: var(--ink); }
     <p><b>Reviews.</b> Learned groups return at growing intervals (days, then weeks, then months), a few each day.</p>
     <p><b>Puzzles.</b> Once you've learned every group in a lichess puzzle, it appears under <b>Puzzles</b>, to use the ideas together.</p>
     <p><b>Your level.</b> Each crux is rated by how hard it is. You drill the ones a little above your level (Settings).</p>
+    <p id="helpFlag" hidden><b>Beta: flag a group.</b> Drilling one group and its cruxes don't share one idea?
+      Tap <b>⚑ Flag</b> in the bar above the board. That sends the group as it is now, to be looked at.</p>
     <p><b>Your progress</b> is kept on this device, works offline, and can sync between devices (Settings).</p>
     <h3>Keyboard</h3>
     <p class="keylist"><kbd>A</kbd> show answer · <kbd>Enter</kbd> next · <kbd>←</kbd><kbd>→</kbd> step through ·
@@ -966,6 +974,7 @@ const deckLoad = {
     const t0 = Date.now();
     const idx = await this.json(url, false);
     this.themes = idx.themes || [];
+    this.published = idx.published || 0;        // when this version of the puzzles was published (for flags)
     this.chunks = idx.chunks; this.pchunks = idx.pchunks || [];
     const nC = idx.chunks.length, all = idx.chunks.concat(idx.pchunks || []);   // crux chunks, then whole-puzzle chunks
     this.total = all.length;
@@ -2160,6 +2169,13 @@ function renderFocus() {
       + (f.n && left ? ` · ${left} not seen` : "");
   } else if (g) $("focusText").innerHTML = `Only <b>group ${g.num + 1}</b>`;
   if (g) $("btnFocusExit").textContent = f.drill ? "← Main drill" : "← Regular puzzles";
+  const fb = $("btnFlag"), fs = g && flags.on() ? flags.state(g) : null;
+  fb.hidden = fs === null;
+  if (fs !== null) {
+    fb.textContent = fs ? "⚑ Flagged" : "⚑ Flag";
+    fb.classList.toggle("on", !!fs);
+    fb.title = fs ? "You flagged this group: thanks!" : "Flag this group: its cruxes don't share one idea";
+  }
 }
 const AUTO_CRUX_MS = 300, AUTO_PUZZLE_MS = 1600;
 function stopTimers() {
@@ -2721,6 +2737,7 @@ $("btnFwd").addEventListener("click", () => step(1));
 $("btnNext").addEventListener("click", primaryNext);
 $("btnGroupMore").addEventListener("click", secondaryNext);
 $("btnFocusExit").addEventListener("click", () => { endFocus(); if (!app.cur || app.cur.finished) nextPuzzle(); });
+$("btnFlag").addEventListener("click", () => { const g = app.focus && app.groupBySig.get(app.focus.sig); if (g) flags.tap(g); });
 $("btnHad").addEventListener("click", () => judge(true));
 $("btnMissed").addEventListener("click", () => judge(false));
 $("btnMoreNew").addEventListener("click", () => {
@@ -4100,6 +4117,100 @@ $("tourSkip").addEventListener("click", () => tour.close(true));
 window.addEventListener("resize", () => tour.place());
 document.addEventListener("keydown", ev => { if (tour.key(ev)) ev.stopImmediatePropagation(); }, true);
 
+/* ------------------------------------------------------------------ flags (beta)
+   Testers flag a whole group whose cruxes don't share one idea: one tap on "⚑ Flag" in the bar of a group
+   drill (never a single puzzle). The report holds a copy of the group as it is now (its cruxes' ids), since
+   groups change from batch to batch. It waits a few seconds (Undo, in the notice), then goes to the Google
+   Sheet (flags/Code.gs, at window.CRUX_FLAGS, which publish_site.py --flag-url puts in). Reports that can't
+   go yet (offline) wait on this device; the sheet ignores a report it already has (each has its own id). */
+const flags = {
+  UNDO_MS: 6000,
+  KEY: PAGE_KEY + "flags",
+  on() { return !!window.CRUX_FLAGS && /^https:\/\//.test(window.CRUX_FLAGS); },
+  load() { const d = lsGet(this.KEY) || {}; d.queue = d.queue || []; d.sent = d.sent || {}; return d; },
+  save(d) {
+    const keys = Object.keys(d.sent);                // remember the newest 500 flagged groups
+    if (keys.length > 500) keys.sort((a, b) => d.sent[a] - d.sent[b]).slice(0, keys.length - 500).forEach(k => delete d.sent[k]);
+    lsSet(this.KEY, d);
+  },
+  newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); },
+  tester() {                                          // anonymous: tells one tester's flags from another's
+    let t = lsGet(PAGE_KEY + "tester");
+    if (!t) { t = "t" + Math.random().toString(36).slice(2, 10); lsSet(PAGE_KEY + "tester", t); }
+    return t;
+  },
+  /* A group as it is now: a group that changes (gains or loses cruxes) can be flagged again. */
+  groupKey(g) { let h = 2166136261; for (const ch of g.members.join(" ")) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return `${g.sig}|${g.members.length}|${(h >>> 0).toString(36)}`; },
+  state(g) { const d = this.load(), k = this.groupKey(g); return d.sent[k] ? "sent" : d.queue.some(r => r.k === k && !r.undo) ? "waiting" : ""; },
+  tap(g) {
+    const d = this.load(), k = this.groupKey(g), waiting = d.queue.find(r => r.k === k && !r.undo);
+    if (waiting) return this.undo(waiting.id);        // tapped again within the few seconds: taken back
+    if (d.sent[k]) { showNotice("You've flagged this group: thanks!", 4000); return; }
+    const f = app.focus || {}, lv = app.state.settings.level, v = window.CRUX_VERSION;
+    const r = { id: this.newId(), k, due: Date.now() + this.UNDO_MS,
+                at: new Date().toISOString(), tester: this.tester(), sig: g.sig, group: g.num + 1, members: g.members.slice(),
+                on: (app.cur && app.cur.c && app.cur.c.id) || "", drill: f.drill ? (f.n ? `${f.ok} of ${f.n} right` : "just started") : "its puzzles",
+                level: (lv && lv.r) || "", deck: deckLoad.published || "", app: (v && v.app && v.app.commit) || "" };
+    d.queue.push(r); this.save(d);
+    renderFocus();
+    showNotice(`<b>Group ${g.num + 1} flagged.</b> Thanks: it'll be looked at. <a href="#" id="lnkUnflag">Undo</a>`, this.UNDO_MS);
+    $("lnkUnflag").addEventListener("click", ev => { ev.preventDefault(); this.undo(r.id); });
+    this.later(this.UNDO_MS + 50);
+  },
+  undo(id) {
+    const d = this.load(), r = d.queue.find(x => x.id === id);
+    if (!r) return;
+    d.queue = d.queue.filter(x => x.id !== id);
+    if (r.beaconed) d.queue.push({ id: this.newId(), undo: id, due: 0 });   // it may have gone already: take it back there too
+    this.save(d);
+    showNotice("Flag taken back.", 2500);
+    renderFocus();
+    this.later(0);
+  },
+  body(r) { const { k, due, beaconed, ...rest } = r; return JSON.stringify(rest); },
+  later(ms) { clearTimeout(this.t); this.t = setTimeout(() => this.flush(), ms); },
+  async flush() {
+    if (!this.on() || this.busy || !navigator.onLine) return;
+    this.busy = true;
+    let failed = false;
+    try {
+      for (const r of this.load().queue.filter(x => x.due <= Date.now())) {
+        // no-cors: the sheet's answer can't be read, but a network failure still throws (then: next time)
+        await fetch(window.CRUX_FLAGS, { method: "POST", mode: "no-cors", body: this.body(r),
+                                         headers: { "Content-Type": "text/plain;charset=utf-8" } });
+        const d = this.load();
+        d.queue = d.queue.filter(x => x.id !== r.id);
+        if (r.k) d.sent[r.k] = Date.now();
+        this.save(d);
+      }
+    } catch (e) { failed = true; /* offline or blocked: they wait */ }
+    this.busy = false;
+    const left = this.load().queue;
+    if (left.length) this.later(failed ? 30000 : Math.max(500, Math.min(...left.map(x => x.due)) - Date.now() + 50));
+    renderFocus();
+  },
+  /* Leaving the page (or the app going to the background on a phone): what's waiting goes now, undo window
+     or not. It stays in the queue (a beacon isn't confirmed); the sheet ignores the copy that follows. */
+  beacon() {
+    if (!this.on() || !navigator.sendBeacon) return;
+    const d = this.load();
+    let any = false;
+    for (const r of d.queue) {
+      try { if (navigator.sendBeacon(window.CRUX_FLAGS, new Blob([this.body(r)], { type: "text/plain;charset=utf-8" }))) { r.beaconed = true; any = true; } }
+      catch (e) { /* tried */ }
+    }
+    if (any) this.save(d);
+  },
+  start() {
+    if (!this.on()) return;
+    $("helpFlag").hidden = false;
+    window.addEventListener("online", () => this.flush());
+    window.addEventListener("pagehide", () => this.beacon());
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") this.beacon(); else this.flush(); });
+    this.later(1500);
+  },
+};
+
 /* ------------------------------------------------------------------ start */
 function newer(a, b) { if (!a) return b; if (!b) return a; return (a.saved || 0) >= (b.saved || 0) ? a : b; }
 async function start() {
@@ -4115,6 +4226,7 @@ async function start() {
   if (!deck && !window.CRUX_DECK_URL) showNotice("<b>No deck.js next to this page</b>, so these are 8 example puzzles. Run <b>make_practice.py</b> to put your groups in this folder, then reload.");
   await store.restore();
   await sync.init();          // before the groups are brought up to date, so that counts as a change too
+  flags.start();
   reconcile();
   if (store.server) { app.state.saved = app.state.saved || Date.now(); store.writeServer(); }
   else if (deck && location.protocol === "file:" && store.canWrite && !store.dir && !store.needsPermission) {
