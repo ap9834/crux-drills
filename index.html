@@ -391,6 +391,117 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
   .counts i { display: none; }                      /* the narrowest phones: coloured numbers, words in the tooltip */
   .counts { gap: 12px; }
 }
+
+/* ================= One screen: the page never scrolls; only a panel's own list does ================= */
+html, body { overflow: hidden; }
+body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+.top { flex: none; flex-wrap: nowrap; gap: 16px; padding: 8px 16px; }
+.brand { flex: none; }
+.counts { gap: 16px; align-items: center; }
+.counts > span { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; line-height: 1; }
+.counts b { margin: 0; font-size: 20px; display: inline-flex; align-items: center; gap: 2px; }
+.counts i { font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; }
+.counts .streak .ic { margin: 0; vertical-align: 0; }
+.savestate { display: none; }
+.savestate.warn { display: inline; font-size: 12px; color: var(--warn); }
+.topbtns { display: inline-flex; gap: 8px; flex: none; }
+.main { flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 16px; flex-wrap: nowrap; align-items: flex-start; }
+@media (min-width: 900px) {
+  :root { --bs: min(calc(100vh - 100px), calc(100dvh - 100px), calc(100vw - 470px), 820px); }
+  .side { width: 420px; }
+  .side .statusrow { flex-direction: column-reverse; align-items: flex-start; }   /* the switch on top, the verdict under it */
+  .side .statusrow .prompt { font-size: 30px; }
+}
+.boardcol { gap: 0; }
+.fenrow { display: none !important; }
+.side { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 2px; }
+.side > * { flex-shrink: 0; }                         /* the panel scrolls; its parts never squash into each other */
+.foot { display: none; }
+.statusrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-width: 0; min-height: 36px; }
+.statusrow .prompt { min-width: 0; text-align: left; }
+.statusrow .modeswitch { flex: none; }
+.msg:empty { display: none; }
+.lines .about { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 2px; }
+/* notes float over the page instead of pushing it down */
+.notice { position: fixed; z-index: 40; top: 58px; left: 50%; transform: translateX(-50%); margin: 0;
+          width: min(560px, calc(100vw - 16px)); background: var(--panel); box-shadow: 0 10px 30px rgba(0,0,0,.6); padding-right: 36px; }
+.notice .nclose { position: absolute; top: 4px; right: 6px; border: 0; background: none; color: var(--muted); font-size: 20px; line-height: 1; padding: 4px 6px; cursor: pointer; }
+.notice .nclose:hover { color: var(--ink); }
+.notice.deckload { top: auto; bottom: 10px; }
+/* dialogs: never wider or taller than the screen */
+dialog { max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; }
+.opt > label { min-width: 0; }
+.opt select, .opt input[type=number] { max-width: 48vw; flex: none; }
+#rowRating { flex-wrap: wrap; }
+details.more { border-top: 1px solid var(--line); }
+details.more > summary { cursor: pointer; padding: 12px 0; font-weight: 600; color: var(--muted); list-style: none; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary::before { content: "›"; display: inline-block; width: 1em; transition: transform .15s; }
+details.more[open] > summary::before { transform: rotate(90deg); }
+details.more > summary:hover { color: var(--ink); }
+/* your level */
+.levels { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lvl { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px; border-radius: 10px; border: 1px solid var(--line);
+       background: #0b0c0f; color: var(--ink); cursor: pointer; font: inherit; text-align: left; }
+.lvl b { font: 700 18px/1 var(--font-display); text-transform: uppercase; letter-spacing: .02em; }
+.lvl span { color: var(--muted); font-size: 13px; }
+.lvl:hover, .lvl.on { border-color: var(--accent); }
+.lvl.on { background: rgba(59,140,255,.12); }
+.dlg .row.exact { justify-content: flex-start; align-items: center; }
+.dlg .row.exact label { color: var(--muted); font-size: 14px; }
+.dlg .row.exact input { width: 90px; background: #000; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; color: var(--ink); font: inherit; }
+/* help */
+.help h3 { margin: 6px 0 0; font: 700 18px/1 var(--font-display); text-transform: uppercase; letter-spacing: .02em; }
+.help p { color: var(--ink); line-height: 1.5; }
+.help p b { color: var(--ink); }
+.help .row { justify-content: flex-start; }
+.keylist { color: var(--muted) !important; }
+.keylist kbd { font: 600 11px/1 var(--font-mono); padding: 3px 5px; border: 1px solid var(--line); border-radius: 4px; background: #000; color: var(--ink); }
+#dlgHelp .dlghead { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 0 22px; }
+#dlgHelp .dlghead h2 { margin: 0; font: 700 24px/1 var(--font-display); text-transform: uppercase; }
+#dlgHelp .xbtn { padding: 6px; }
+#dlgHelp { width: min(640px, calc(100vw - 16px)); }
+/* Progress and History: tabs */
+.tabs { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: #0b0c0f; }
+.tab { border: 0; background: none; color: var(--muted); font: 700 18px/1 var(--font-display); text-transform: uppercase; letter-spacing: .02em;
+       padding: 8px 14px; border-radius: 7px; cursor: pointer; }
+.tab:hover { color: var(--ink); }
+.tab.on { background: var(--accent); color: #00142b; cursor: default; }
+#dlgProgress, #dlgHistory { height: min(760px, calc(100vh - 16px)); height: min(760px, calc(100dvh - 16px)); }
+
+@media (max-width: 899px) {
+  /* phones: header, board, then the panel in what's left; the board gives way on short screens */
+  :root { --bs: min(calc(100vw - 16px), calc(100vh - 270px), calc(100dvh - 270px), 560px); }
+  .main { flex-direction: column; align-items: center; padding: 8px 8px 6px; gap: 8px; }
+  .side { width: max(var(--bs), min(100%, 420px)); flex: 1 1 auto; min-height: 0; gap: 7px; }
+  .statusrow { min-height: 32px; }
+  .prompt { font-size: 21px; }
+  .modeswitch { padding: 2px; }
+  .modeswitch button { padding: 6px 11px; font-size: 14px; }
+  .notice { top: 54px; }
+}
+@media (max-width: 640px) {
+  .top { padding: 7px 10px; gap: 10px; }
+  .counts { gap: 12px; }
+  .counts b { font-size: 17px; }
+  .counts i { font-size: 9.5px; }
+  .topbtns { gap: 6px; }
+  .levels { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .lvl { padding: 11px; }
+  .tab { font-size: 16px; padding: 7px 11px; }
+}
+@media (max-width: 369px) {
+  .counts i { display: inline; }
+  .counts { gap: 9px; }
+}
+
+@media (max-width: 899px) and (min-aspect-ratio: 4/3) {
+  /* phones on their side: board on the left, panel on the right */
+  :root { --bs: min(calc(100vh - 64px), calc(100dvh - 64px), calc(100vw - 300px)); }
+  .main { flex-direction: row; align-items: flex-start; padding: 6px 8px; }
+  .side { width: auto; flex: 1 1 auto; max-height: 100%; }
+  .counts i { display: none; }
+}
 </style>
 </head>
 <body>
@@ -400,16 +511,19 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
     <span class="due" title="Groups to review now"><b id="nDue">0</b><i>due</i></span>
     <span class="new" title="New groups you can still start today"><b id="nNew">0</b><i>new</i></span>
     <span class="learned" title="Groups you've learned"><b id="nLearned">0</b><i>learned</i></span>
-    <span class="streak" id="streakChip" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.6 2.2c.4 3-1.2 4.7-2.7 6.3C8.4 10 7 11.6 7 14.3A5 5 0 0 0 12 19.5a5 5 0 0 0 5-5.2c0-1.6-.6-2.9-1.4-4 .1 1.3-.4 2.4-1.4 2.9.4-3.4-.9-7.3-1.6-11z"/><path fill="currentColor" opacity=".55" d="M12 21.8A7.3 7.3 0 0 1 4.7 14.5c0-2.2.8-3.9 1.8-5.3-.2 2.4.9 3.4 1.6 3.9a8 8 0 0 0-.1 1.2 4 4 0 0 0 8 .2c.6.7 1 1.5 1.1 2.4a7.3 7.3 0 0 1-5.1 4.9z"/></svg><b id="nStreak">0</b><i>day streak</i></span>
+    <span class="streak" id="streakChip" hidden><b><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.6 2.2c.4 3-1.2 4.7-2.7 6.3C8.4 10 7 11.6 7 14.3A5 5 0 0 0 12 19.5a5 5 0 0 0 5-5.2c0-1.6-.6-2.9-1.4-4 .1 1.3-.4 2.4-1.4 2.9.4-3.4-.9-7.3-1.6-11z"/><path fill="currentColor" opacity=".55" d="M12 21.8A7.3 7.3 0 0 1 4.7 14.5c0-2.2.8-3.9 1.8-5.3-.2 2.4.9 3.4 1.6 3.9a8 8 0 0 0-.1 1.2 4 4 0 0 0 8 .2c.6.7 1 1.5 1.1 2.4a7.3 7.3 0 0 1-5.1 4.9z"/></svg><span id="nStreak">0</span></b><i>streak</i></span>
   </div>
   <div class="spacer"></div>
   <span class="savestate" id="saveState"></span>
   <button class="btn ib" id="btnSave" type="button" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></g></svg><span class="lbl" id="lblSave">Save progress</span></button>
   <button class="btn ib" id="btnInstall" type="button" title="Install app" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></g></svg><span class="lbl">Install app</span></button>
-  <button class="btn ib" id="btnHistory" type="button" title="History (H)" aria-label="History"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4v4.5H8"/><path d="M12 7.5V12l3 2"/></g></svg><span class="lbl">History</span></button>
+  <span class="topbtns">
+  <button class="btn ib" id="btnHistory" type="button" hidden title="History (H)" aria-label="History"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4v4.5H8"/><path d="M12 7.5V12l3 2"/></g></svg><span class="lbl">History</span></button>
   <button class="btn ib" id="btnProgress" type="button" title="Progress (P)" aria-label="Progress"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></g></svg><span class="lbl">Progress</span></button>
   <button class="btn ib" id="btnSettings" type="button" title="Settings (S)" aria-label="Settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></g></svg><span class="lbl">Settings</span></button>
-  <button class="btn ib" id="btnTour" type="button" title="Tour" aria-label="Tour"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.3 2.4c-.55.22-.9.75-.9 1.35v.55"/><path d="M12 17h.01" stroke-width="2.6"/></g></svg><span class="lbl">Tour</span></button>
+  <button class="btn ib" id="btnHelp" type="button" title="Help (?)" aria-label="Help"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.3 2.4c-.55.22-.9.75-.9 1.35v.55"/><path d="M12 17h.01" stroke-width="2.6"/></g></svg><span class="lbl">Help</span></button>
+  </span>
+  <button class="btn ib" id="btnTour" type="button" title="Tour" aria-label="Tour" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.3 2.4c-.55.22-.9.75-.9 1.35v.55"/><path d="M12 17h.01" stroke-width="2.6"/></g></svg><span class="lbl">Tour</span></button>
 </header>
 <div class="notice" id="notice" hidden></div>
 <div class="notice deckload" id="deckLoad" hidden></div>
@@ -424,24 +538,26 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
     <div class="fenrow off" id="fenRow"><code id="fenText" title="The puzzle position"></code><button class="btn ib" id="btnCopyFen" type="button" title="Copy FEN" aria-label="Copy FEN"><span class="i-copy"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v8A1.5 1.5 0 0 0 5.5 15H9"/></g></svg></span><span class="i-done"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></g></svg></span><span class="lbl" id="lblCopy">Copy FEN</span></button></div>
   </div>
   <section class="side" aria-live="polite">
-    <div class="modeswitch" id="modeSwitch" role="group" aria-label="What you practise" hidden>
-      <button type="button" id="modeDrill" title="M: one crux at a time, straight on to the next">Drill</button>
-      <button type="button" id="modePuzzles" title="M: lichess puzzles whose crux groups you've all learned">Puzzles <span class="badge" id="pzReadyN"></span></button>
-    </div>
     <div class="focusbar" id="focusBar" hidden><span id="focusText"></span><button type="button" id="btnFocusExit">Back to regular puzzles</button></div>
-    <div class="prompt" id="prompt">Loading…</div>
+    <div class="statusrow">
+      <div class="prompt" id="prompt">Loading…</div>
+      <div class="modeswitch" id="modeSwitch" role="group" aria-label="What you practise" hidden>
+        <button type="button" id="modeDrill" title="Drill: one crux at a time (M)">Drill</button>
+        <button type="button" id="modePuzzles" title="Puzzles built from groups you've learned (M)">Puzzles <span class="badge" id="pzReadyN"></span></button>
+      </div>
+    </div>
     <div class="msg" id="msg"></div>
-    <div class="atoms" id="atoms" hidden></div>
     <div class="actions">
       <button class="btn step" id="btnBack" type="button" title="Back (←)" aria-label="Back" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6l-6 6 6 6"/></g></svg></button>
       <button class="btn step" id="btnFwd" type="button" title="Forward (→)" aria-label="Forward" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6l6 6-6 6"/></g></svg></button>
-      <button class="btn step mobonly" id="btnCopyFenM" type="button" title="Copy FEN" aria-label="Copy FEN" hidden><span class="i-copy"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v8A1.5 1.5 0 0 0 5.5 15H9"/></g></svg></span><span class="i-done"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></g></svg></span></button>
+      <button class="btn step" id="btnCopyFenM" type="button" title="Copy FEN" aria-label="Copy FEN" hidden><span class="i-copy"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v8A1.5 1.5 0 0 0 5.5 15H9"/></g></svg></span><span class="i-done"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></g></svg></span></button>
       <button class="btn" id="btnShow" type="button" title="A">Show answer</button>
       <button class="btn primary" id="btnNext" type="button" title="Enter" hidden>Next puzzle</button>
       <button class="btn bad" id="btnMissed" type="button" title="N" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></g></svg>Missed it</button>
       <button class="btn good" id="btnHad" type="button" title="Y" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></g></svg>Had it</button>
     </div>
     <div class="focusrow" id="focusRow" hidden><button class="btn" id="btnGroupMore" type="button" title="G"></button></div>
+    <div class="atoms" id="atoms" hidden></div>
     <div class="engine" id="engineBox" hidden>
       <div class="enghead">
         <input class="switch" type="checkbox" id="optEngine" aria-label="Stockfish analysis">
@@ -477,41 +593,80 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
 <dialog id="dlgSettings">
   <form class="dlg" method="dialog">
     <h2>Settings</h2>
-    <div class="opt" id="rowPractice"><label for="optPractice">Practise<small>Drill cruxes one move at a time, or puzzles whose groups you've all learned. Also the switch above the board (M).</small></label>
-      <select id="optPractice"><option value="cruxes">Drill cruxes</option><option value="puzzles">Puzzles</option></select></div>
-    <div class="opt" id="rowMode"><label for="optMode">How you solve<small>Flashcards: solve it in your head, show the answer, then say if you had it.</small></label>
-      <select id="optMode"><option value="play">Play the moves</option><option value="cards">Flashcards</option></select></div>
-    <div class="opt" id="rowAuto"><label for="optAuto">Straight on to the next<small>After a solve, the next crux comes at once (a puzzle, after a moment).</small></label><input class="switch" type="checkbox" id="optAuto"></div>
-    <div class="opt" id="rowRating"><label>Rating<small id="ratingInfo"></small></label><b class="rval" id="ratingVal"></b>
+    <div class="opt"><label>Your level<small id="levelText"></small></label><button class="btn" type="button" id="btnLevel">Change</button></div>
+    <div class="opt" id="rowAuto"><label for="optAuto">Straight on to the next<small>After a right answer.</small></label><input class="switch" type="checkbox" id="optAuto"></div>
+    <div class="opt"><label for="optNewAll">No limit on new groups<small>Each comes back a few days later.</small></label><input class="switch" type="checkbox" id="optNewAll"></div>
+    <div class="opt" id="rowNew"><label for="optNew" id="lblNew">New groups per day</label><input type="number" id="optNew" min="0" max="500" step="1"></div>
+    <div class="opt"><label for="optRevMax">Reviews per day<small>Learned groups coming back. 0 = no limit.</small></label><input type="number" id="optRevMax" min="0" max="9999" step="1"></div>
+    <div class="opt" id="rowSync" hidden><label>Sync between devices<small id="syncSummary">Off</small></label>
+      <button class="btn" type="button" id="btnSyncOpen">Set up</button></div>
+        <details class="more"><summary>More settings</summary>
+    <div class="opt" id="rowRating"><label>Rating range<small id="ratingInfo"></small></label><b class="rval" id="ratingVal"></b>
       <div class="dual" id="ratingSlider">
         <div class="dtrack"><div class="dfill" id="ratingFill"></div></div>
         <input type="range" id="optRatingLo" min="400" max="3300" step="100" aria-label="Lowest rating">
         <input type="range" id="optRatingHi" min="400" max="3300" step="100" aria-label="Highest rating">
       </div>
       <div class="dticks"><span style="--f:0">400</span><span style="--f:.2759">1200</span><span style="--f:.5517">2000</span><span style="--f:.8276">2800</span><span style="--f:1">3300+</span></div></div>
+    <div class="opt" id="rowMode"><label for="optMode">How you drill<small>Flashcards: solve it in your head, then say if you had it.</small></label>
+      <select id="optMode"><option value="play">Play the moves</option><option value="cards">Flashcards</option></select></div>
     <div class="opt" id="rowMainLine"><label for="optMainLine">Main line only<small>Only puzzles on the lichess puzzle's own line, not side lines where the opponent defends differently.</small></label><input class="switch" type="checkbox" id="optMainLine"></div>
-    <div class="opt"><label for="optHistMax">History keeps<small>The last puzzles you did, with how each one went.</small></label>
-      <select id="optHistMax"></select></div>
-    <div class="opt"><label for="optNew" id="lblNew">New groups per day</label><input type="number" id="optNew" min="0" max="500" step="1"></div>
-    <div class="opt"><label for="optNewAll">No limit on new groups<small>As many new groups a day as you drill. Each comes back for review a few days later, so a big day means a big review day.</small></label><input class="switch" type="checkbox" id="optNewAll"></div>
-    <div class="opt"><label for="optRevMax">Reviews per day<small>Groups you've learned that come back. A few keep the drill mostly new tactics; the rest wait, oldest first. 0 = no limit.</small></label><input type="number" id="optRevMax" min="0" max="9999" step="1"></div>
-    <div class="opt"><label for="optLearnN">Solves to learn a missed group<small>Solve a new group's first puzzle and it's learned at once.</small></label><input type="number" id="optLearnN" min="1" max="6" step="1"></div>
+    <div class="opt"><label for="optLearnN">Solves to learn a missed group</label><input type="number" id="optLearnN" min="1" max="6" step="1"></div>
     <div class="opt"><label for="optSpacing">Time between reviews<small>Applies to every group from its next review.</small></label>
       <select id="optSpacing"><option value="60">Shorter</option><option value="100">Normal</option><option value="160">Longer</option></select></div>
-    <div class="opt" id="rowSync" hidden><label>Sync between devices<small id="syncSummary">Off</small></label>
-      <button class="btn" type="button" id="btnSyncOpen">Set up</button></div>
-    <div class="opt"><label>What's new<small>The latest features, as a short tour.</small></label>
-      <button class="btn" type="button" id="btnWhatsNew">Show</button></div>
+    <div class="opt"><label for="optHistMax">History keeps<small>The last puzzles you did, with how each one went.</small></label>
+      <select id="optHistMax"></select></div>
     <div class="opt"><label>Your progress<small>Back up, move or start over.</small></label>
       <span class="row nowrap"><button class="btn" type="button" id="btnExport">Export</button><button class="btn" type="button" id="btnImport">Import</button><button class="btn danger" type="button" id="btnResetAll">Reset</button></span></div>
-    <input type="file" id="fileImport" accept=".js,.json,text/javascript,application/json" hidden>
+        <div class="opt"><label>What's new</label><button class="btn" type="button" id="btnWhatsNew">Show</button></div>
     <p class="hint" id="siteVersion" hidden></p>
+    </details>
+    <div class="opt" id="rowPractice" hidden><label for="optPractice">Practise<small>Drill cruxes one move at a time, or puzzles whose groups you've all learned. Also the switch above the board (M).</small></label>
+      <select id="optPractice"><option value="cruxes">Drill cruxes</option><option value="puzzles">Puzzles</option></select></div>
+        <input type="file" id="fileImport" accept=".js,.json,text/javascript,application/json" hidden>
     <div class="row"><button class="btn primary" value="ok" type="submit">Done</button></div>
   </form>
 </dialog>
 
+<dialog id="dlgLevel">
+  <form class="dlg" method="dialog">
+    <h2>Your level</h2>
+    <p class="hint">Roughly your rating on lichess or chess.com. You'll drill cruxes a little above it, where you learn the most.</p>
+    <div class="levels">
+      <button type="button" class="lvl" data-r="1000"><b>Beginner</b><span>under 1200</span></button>
+      <button type="button" class="lvl" data-r="1400"><b>Intermediate</b><span>1200–1600</span></button>
+      <button type="button" class="lvl" data-r="1800"><b>Advanced</b><span>1600–2000</span></button>
+      <button type="button" class="lvl" data-r="2200"><b>Expert</b><span>2000 and up</span></button>
+    </div>
+    <div class="row exact"><label for="optMyRating">Or your rating</label><input type="number" id="optMyRating" min="400" max="3000" step="50" placeholder="1550"><button class="btn" type="button" id="btnMyRating">Use it</button></div>
+    <div class="row"><button class="btn" type="button" id="btnLevelSkip">Skip: all ratings</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgHelp" class="wide">
+  <div class="dlghead"><h2>Help</h2>
+    <button class="btn ib xbtn" type="button" id="btnHelpClose" title="Close (Esc)" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+  <div class="dlg help">
+    <div class="row"><button class="btn primary" type="button" id="btnHelpTour">Take the quick tour</button></div>
+    <h3>How it works</h3>
+    <p><b>Cruxes.</b> Every lichess puzzle turns on a few moves where players at its rating tend to go wrong. To find them, <b>Maia</b>
+      (an AI that plays like people of a given rating) is asked what it would play, and <b>Stockfish</b> what wins. Where they differ is a crux.</p>
+    <p><b>Groups.</b> Cruxes that teach the same idea are grouped, so you learn the idea rather than one position.</p>
+    <p><b>Learning.</b> Get a group's crux right the first time and the group is learned. Miss it and more of its cruxes come back,
+      minutes apart, until it sticks.</p>
+    <p><b>Reviews.</b> Learned groups return at growing intervals (days, then weeks, then months), a few each day.</p>
+    <p><b>Puzzles.</b> Once you've learned every group in a lichess puzzle, it appears under <b>Puzzles</b>, to use the ideas together.</p>
+    <p><b>Your level.</b> Each crux is rated by how hard it is. You drill the ones a little above your level (Settings).</p>
+    <p><b>Your progress</b> is kept on this device, works offline, and can sync between devices (Settings).</p>
+    <h3>Keyboard</h3>
+    <p class="keylist"><kbd>A</kbd> show answer · <kbd>Enter</kbd> next · <kbd>←</kbd><kbd>→</kbd> step through ·
+      <kbd>M</kbd> drill / puzzles · <kbd>G</kbd> drill its group · <kbd>P</kbd> progress · <kbd>H</kbd> history ·
+      <kbd>S</kbd> settings · <kbd>E</kbd> Stockfish · <kbd>?</kbd> help</p>
+  </div>
+</dialog>
+
 <dialog id="dlgHistory" class="wide">
-  <div class="dlghead"><h2>History</h2>
+  <div class="dlghead"><div class="tabs" role="tablist"><button type="button" class="tab" id="tabToProgress">Progress</button><button type="button" class="tab on">History</button></div>
     <button class="btn ib xbtn" type="button" id="btnHistClose" title="Close (Esc)" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
   <div class="dlg">
     <p class="hint" id="histInfo"></p>
@@ -519,7 +674,7 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
   </div>
 </dialog>
 <dialog id="dlgProgress" class="wide">
-  <div class="dlghead"><h2>Your progress</h2>
+  <div class="dlghead"><div class="tabs" role="tablist"><button type="button" class="tab on">Progress</button><button type="button" class="tab" id="tabToHistory">History</button></div>
     <button class="btn ib xbtn" type="button" id="btnProgClose" title="Close (Esc)" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
   <div class="dlg">
     <p id="progSummary"></p>
@@ -967,6 +1122,9 @@ function normalizeSettings(st) {
     auto: v4 ? true : !!old.auto,
     engine: !!old.engine,
     newPerDay,
+    // Your level (the rating you gave), and whether you've been asked: the rating range follows from it
+    level: old.level && typeof old.level.r === "number" ? { r: Math.round(old.level.r) } : null,
+    levelAsked: !!old.levelAsked,
     // No limit on new groups a day: the default from v6 (everyone moves to it once; the number stays for turning it off)
     newUnlimited: (old.v || 0) < 6 ? true : !!old.newUnlimited,
     historyMax: HISTORY_SIZES.includes(+old.historyMax) ? +old.historyMax : 100,   // puzzles kept in History
@@ -1029,8 +1187,24 @@ const store = {
     this.dir = h; this.needsPermission = false; this.pending = null;
     try { await idb.set(PAGE_KEY + "dir", h); } catch (e) { /* remembered for this visit only */ }
   },
+  /* Progress changed. Writing it (2 MB after a few months) and working out what changed for syncing take
+     tens of milliseconds, so they wait for a quiet moment, at most 1.5 s, and drilling quickly does it once;
+     leaving or hiding the page (or syncing) writes it at once. */
   save(state) {
     state.saved = Date.now();
+    app.version++;
+    this.pending = state;
+    if (!this.flushTimer) {
+      const go = () => this.flush();
+      this.flushTimer = window.requestIdleCallback ? setTimeout(() => requestIdleCallback(go, { timeout: 1000 }), 1500) : setTimeout(go, 1500);
+    }
+    renderSaveState();
+  },
+  flush() {
+    clearTimeout(this.flushTimer); this.flushTimer = null;
+    const state = this.pending;
+    if (!state) return;
+    this.pending = null;
     if (state === app.state) sync.track(state);      // stamps what changed, for syncing
     lsSet(PAGE_KEY + "state", state);
     this.unsaved++;
@@ -1100,6 +1274,10 @@ const store = {
   }
 };
 function setSaveLabel(t) { $("lblSave").textContent = t; $("btnSave").title = t; }
+// Progress waiting to be written goes now when the page is hidden or left (or reloaded).
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") store.flush(); });
+window.addEventListener("pagehide", () => store.flush());
+window.addEventListener("beforeunload", () => store.flush());
 function renderSaveState() {
   const el = $("saveState"), btn = $("btnSave");
   if (store.hosted) {
@@ -1296,21 +1474,38 @@ const sched = {
   /* Puzzles mode: the lichess puzzles whose crux groups you've all learned (drilled), in range, in an order
      shuffled daily - to put the ideas you drilled together. */
   readyPuzzles() {
-    const st = app.state, day = today();
+    // Cached until progress or settings change (it's asked for on every count update; 50,000 puzzles).
+    const key = `${app.version}|${today()}|${app.pzFailed.size}|${JSON.stringify(app.state.settings.rating)}`;
+    if (app.readyCache && app.readyCache.key === key) return app.readyCache.list;
+    const day = today();
     if (!app.pzOrder || app.pzOrder.day !== day) {
-      const key = new Map([...app.pz.keys()].map(id => [id, shuffleKey(id)]));
-      app.pzOrder = { day, list: [...app.pz.keys()].sort((a, b) => key.get(a) - key.get(b)) };
+      const k = new Map([...app.pz.keys()].map(id => [id, shuffleKey(id)]));
+      app.pzOrder = { day, list: [...app.pz.keys()].sort((a, b) => k.get(a) - k.get(b)) };
     }
-    return app.pzOrder.list.filter(id => !app.pzFailed.has(id) && this.pzInRange(id) && this.pzReady(id));
+    const { lo, hi } = ratingRange(), groups = app.state.groups, susp = app.state.suspended;
+    const list = app.pzOrder.list.filter(id => {
+      if (app.pzFailed.has(id)) return false;
+      const r = app.pz.get(id);
+      if ((lo && r < lo) || (hi && r > hi)) return false;
+      let n = 0;
+      for (const sig of app.pzSigs.get(id) || []) {
+        if (susp[sig]) continue;
+        const s = groups[sig];
+        if (!s || s.status !== "review") return false;   // a group you haven't learned (or are relearning)
+        n++;
+      }
+      return n > 0;
+    });
+    app.readyCache = { key, list };
+    return list;
   },
   pzReady(id) {
     const st = app.state;
     let n = 0;
-    for (const [, cid] of app.pzCruxes.get(id) || []) {
-      const g = app.groupOf.get(cid);
-      if (!g || st.suspended[g.sig]) continue;
-      const s = st.groups[g.sig];
-      if (!s || s.status !== "review") return false;     // a group you haven't learned (or are relearning)
+    for (const sig of app.pzSigs.get(id) || []) {
+      if (st.suspended[sig]) continue;
+      const s = st.groups[sig];
+      if (!s || s.status !== "review") return false;
       n++;
     }
     return n > 0;
@@ -1628,18 +1823,29 @@ boardEl.addEventListener("pointercancel", ev => { if (drag) { drag.ghost.remove(
 /* ------------------------------------------------------------------ puzzle */
 const $ = id => document.getElementById(id);
 const app = {
+  version: 0,             // goes up whenever progress changes (store.save): cached answers are redone
+  pzSigs: new Map(),      // each whole puzzle's crux groups (their sigs)
   pzFailed: new Set(),    // whole puzzles that couldn't be downloaded this time: skipped
   deck: null, state: null, byId: new Map(), groupOf: new Map(), pzById: new Map(), pz: new Map(), pzCruxes: new Map(), pzOfGroup: new Map(),
   cur: null, timer: null, playTimer: null, ahead: false, sessionDone: 0, sessionOk: 0,
   view: null
 };
-function showNotice(html) { const n = $("notice"); n.innerHTML = html; n.hidden = !html; }
+/* A note at the top, over the page (it never pushes the board down): it goes by itself after a while, or tap ×. */
+function showNotice(html, ms = 9000) {
+  const n = $("notice");
+  clearTimeout(showNotice.t);
+  n.innerHTML = html ? html + `<button type="button" class="nclose" aria-label="Close">×</button>` : "";
+  n.hidden = !html;
+  if (!html) return;
+  n.querySelector(".nclose").addEventListener("click", () => { n.hidden = true; });
+  if (ms) showNotice.t = setTimeout(() => { n.hidden = true; }, ms);
+}
 function setDeck(deck) {
   app.deck = deck;
   // Whole puzzles: their lichess ratings (app.pz), their cruxes in groups (app.pzCruxes: [[half-move, crux id]]),
   // and which puzzles hold each group (app.pzOfGroup). The website's index has all of it (groups' mk), so
   // puzzles are chosen before, or without, being downloaded.
-  app.pz = new Map(); app.pzCruxes = new Map(); app.pzOfGroup = new Map(); app.pzOrder = null;
+  app.pz = new Map(); app.pzCruxes = new Map(); app.pzOfGroup = new Map(); app.pzSigs = new Map(); app.pzOrder = null; app.readyCache = null;
   for (const p of deck.puzzles || []) { app.pzById.set(p.id, p); app.pz.set(p.id, p.r); app.pzCruxes.set(p.id, p.k.map(x => x.slice())); }
   if (deck.pzIndex) deck.pzIndex.id.forEach((id, i) => app.pz.set(id, deck.pzIndex.r[i]));
   app.byId = new Map(deck.cruxes.map(c => [c.id, c]));
@@ -1671,6 +1877,7 @@ function setDeck(deck) {
     list.sort((a, b) => a[0] - b[0]);
     const gs = [...new Set(list.map(x => app.groupOf.get(x[1])).filter(Boolean))];
     if (!gs.length) { app.pz.delete(pid); app.pzCruxes.delete(pid); continue; }   // only puzzles with a grouped crux
+    app.pzSigs.set(pid, gs.map(g => g.sig));
     for (const g of gs) { if (!app.pzOfGroup.has(g.sig)) app.pzOfGroup.set(g.sig, []); app.pzOfGroup.get(g.sig).push(pid); }
   }
   for (const pid of [...app.pz.keys()]) if (!app.pzCruxes.has(pid)) app.pz.delete(pid);
@@ -1780,6 +1987,71 @@ function setActions(stage) {
   }
   renderFocus();
 }
+/* ---- Your level: a rating (yours on lichess or chess.com, roughly); you drill cruxes rated 300-600 above it. */
+const LEVELS = [[1200, "Beginner"], [1600, "Intermediate"], [2000, "Advanced"], [Infinity, "Expert"]];
+function levelName(r) { return LEVELS.find(([top]) => r < top)[1]; }
+function levelRange(r) { return { lo: Math.max(400, Math.min(3000, r + 300)), hi: Math.min(3300, r + 600) }; }
+function levelText(set) {
+  const { lo, hi } = set.rating || {}, lv = set.level;
+  const range = !lo && !hi ? "all ratings" : `cruxes rated ${lo || "any"}–${hi && hi < 3300 ? hi : "up"}`;
+  if (lv) { const want = levelRange(lv.r); if (want.lo === lo && want.hi === hi) return `${levelName(lv.r)} (about ${lv.r}): ${range}`; }
+  return `Custom: ${range}`;
+}
+function setLevel(r) {
+  const set = app.state.settings;
+  set.level = { r }; set.levelAsked = true;
+  set.rating = levelRange(r);
+  app.version++;
+  store.save(app.state);
+  updateCounts();
+  // the crux on the board is outside the new range: on to one inside it
+  if (app.cur && !app.cur.finished && !(app.cur.whole ? sched.pzInRange(app.cur.c.id) : inRatingRange(app.cur.c.id, set.rating.lo, set.rating.hi))) nextPuzzle();
+  else if (!app.cur) nextPuzzle();
+}
+let levelDone = null;
+function openLevel() {
+  return new Promise(resolve => {
+    levelDone = resolve;
+    const lv = app.state.settings.level;
+    $("optMyRating").value = lv ? lv.r : "";
+    document.querySelectorAll("#dlgLevel .lvl").forEach(b => b.classList.toggle("on", !!lv && levelName(+b.dataset.r) === levelName(lv.r)));
+    if (!$("dlgLevel").open) $("dlgLevel").showModal();
+  });
+}
+document.querySelectorAll("#dlgLevel .lvl").forEach(b => b.addEventListener("click", () => { setLevel(+b.dataset.r); $("dlgLevel").close(); }));
+$("btnMyRating").addEventListener("click", () => {
+  const r = Math.round(+$("optMyRating").value);
+  if (!(r >= 400 && r <= 3000)) { $("optMyRating").focus(); return; }
+  setLevel(r); $("dlgLevel").close();
+});
+$("optMyRating").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); $("btnMyRating").click(); } });
+$("btnLevelSkip").addEventListener("click", () => {
+  const set = app.state.settings;
+  set.levelAsked = true; set.level = null; set.rating = { lo: 0, hi: 0 };
+  app.version++; store.save(app.state); updateCounts();
+  $("dlgLevel").close();
+});
+$("dlgLevel").addEventListener("close", () => {
+  if (!app.state.settings.levelAsked) { app.state.settings.levelAsked = true; store.save(app.state); }
+  const f = levelDone; levelDone = null; if (f) f();
+});
+/* New here, or still on the rating range everyone started with: asked once, before the tour. */
+function maybeAskLevel() {
+  const set = app.state.settings, r = set.rating || {};
+  if (set.levelAsked || set.level) return Promise.resolve();
+  const untouched = (!r.lo && !r.hi) || (r.lo === 600 && r.hi === 3000);
+  if (!untouched) { set.levelAsked = true; store.save(app.state); return Promise.resolve(); }
+  if (document.querySelector("dialog[open]")) return Promise.resolve();
+  return openLevel();
+}
+/* ---- Help: the tour, how it works, the keys */
+function openHelp() { if (!document.querySelector("dialog[open]") && !tour.open) $("dlgHelp").showModal(); }
+$("btnHelp").addEventListener("click", openHelp);
+$("btnHelpClose").addEventListener("click", () => $("dlgHelp").close());
+$("btnHelpTour").addEventListener("click", () => { $("dlgHelp").close(); tour.start(); });
+/* ---- Progress and History: two tabs of one window */
+$("tabToHistory").addEventListener("click", () => { $("dlgProgress").close(); openHistory(); });
+$("tabToProgress").addEventListener("click", () => { $("dlgHistory").close(); openProgress(); });
 /* Drill or Puzzles: switch at once (whatever's on the board is left as it is: nothing is graded). */
 function setPractice(v) {
   const s = app.state.settings;
@@ -1862,8 +2134,8 @@ function renderFocus() {
     const left = focusLeft(g, f);
     $("focusText").innerHTML = `Drilling <b>group ${g.num + 1}</b> · ${f.n ? `${f.ok} of ${f.n} right` : `${g.members.length} cruxes`}`
       + (f.n && left ? ` · ${left} not seen` : "");
-  } else if (g) $("focusText").innerHTML = `Practising <b>group ${g.num + 1}</b> only`;
-  if (g) $("btnFocusExit").textContent = f.drill ? "← Main drill" : "← Back to regular puzzles";
+  } else if (g) $("focusText").innerHTML = `Only <b>group ${g.num + 1}</b>`;
+  if (g) $("btnFocusExit").textContent = f.drill ? "← Main drill" : "← Regular puzzles";
 }
 const AUTO_CRUX_MS = 300, AUTO_PUZZLE_MS = 1600;
 function stopTimers() {
@@ -2314,10 +2586,7 @@ function whenText(t) {
   if (days < 60) return `in ${days} days`;
   return days < 700 ? `in ${Math.round(days / 30)} months` : `in ${(days / 365).toFixed(1)} years`;
 }
-function nextText(s) {
-  if (!s) return "";
-  return `Group back ${whenText(s.due)}.`;
-}
+function nextText(s) { return ""; }        // (when a group comes back: in History, not on the board)
 function showLines(cur, upto) {
   const c = cur.c, box = $("lines");
   const sol = cur.positions;
@@ -2448,6 +2717,7 @@ document.addEventListener("keydown", ev => {
   else if (lower === "n") judge(false);
   else if (lower === "p") openProgress();
   else if (lower === "h") openHistory();
+  else if (k === "?") openHelp();
   else if (lower === "m" && !$("modeSwitch").hidden) setPractice(wholeMode() ? "cruxes" : "puzzles");
   else if (lower === "g" && !$("focusRow").hidden) secondaryNext();
   else if (lower === "e" && !$("engineBox").hidden) setEngine(!engine.on);
@@ -2584,14 +2854,17 @@ $("btnSettings").addEventListener("click", openSettings);
 /* Whole puzzles: no flashcards or main-line filter (their cruxes are all on the puzzle's own line). */
 function practiceShown() {
   const cruxes = $("optPractice").value === "cruxes" || !app.pz.size;
-  $("rowPractice").hidden = !app.pz.size;
+  $("rowPractice").hidden = true;                    // (the Drill / Puzzles switch is above the board)
+  $("rowNew").hidden = $("optNewAll").checked;
+  $("levelText").textContent = levelText(app.state.settings);
   $("rowMode").hidden = $("rowMainLine").hidden = !cruxes;
   $("rowAuto").hidden = cruxes && $("optMode").value === "cards";
   $("lblNew").textContent = "New groups per day";
 }
 $("optPractice").addEventListener("change", () => { practiceShown(); ratingShown(); });
 $("optMode").addEventListener("change", practiceShown);
-$("optNewAll").addEventListener("change", () => { $("optNew").disabled = $("optNewAll").checked; });
+$("optNewAll").addEventListener("change", () => { $("optNew").disabled = $("optNewAll").checked; practiceShown(); });
+$("btnLevel").addEventListener("click", () => { dlgS.close(); openLevel(); });
 $("btnWhatsNew").addEventListener("click", () => { dlgS.close(); tour.start(tour.updates.filter(u => tour.applies(u))); });
 /* The rating slider: 400 to 3300 in steps of 100 (lichess puzzles run from 400 to about 3300). A handle at
    either end means no limit that way, so puzzles rated beyond (a 3330 one, say) are never left out. */
@@ -2742,6 +3015,7 @@ async function importProgress(file) {
   app.state.news = Object.assign({}, app.state.news, news);   // seen here, or in the file
   if (keep) app.state.sync = keep; else delete app.state.sync;   // a file never brings sync bookkeeping with it
   app.state.saved = Date.now();
+  store.pending = null; clearTimeout(store.flushTimer); store.flushTimer = null;   // nothing older written over it
   sync.track(app.state);                                          // syncing: the imported progress goes to the other devices
   lsSet(PAGE_KEY + "state", app.state);
   if (store.server) await store.writeServer();
@@ -3466,6 +3740,8 @@ const sync = {
     try {
       do {
         this.again = false;
+        store.flush();                                  // what changed here is stamped before merging
+
         const count = await this.pull();
         await this.push();
         if (count > 60) { await this.pull(); await this.compact(); }
@@ -3635,86 +3911,23 @@ const kb = text => (touchOnly() ? "" : text);
 const tour = {
   open: false, i: 0, list: [], isNews: false,
   steps: [
-    { title: "Welcome to Crux Drills", text: () => "Every lichess puzzle turns on a few <b>cruxes</b>: the moves where <b>Maia</b>, an AI "
-        + "that plays like people of the puzzle's rating, would go wrong, but the puzzle's move wins. These are the moments players "
-        + "at that level really miss.<br><br>Here you <b>drill</b> them: one move each, straight on to the next. Cruxes that teach the "
-        + "same idea form a <b>group</b>: get one right and the group is learned; miss it and more of its cruxes come until it sticks. "
-        + "Learned groups come back at growing intervals.<br><br>Then <b>puzzles</b> put the ideas together: a lichess puzzle opens up "
-        + "once you've learned every crux group in it." },
-    { target: ".boardwrap", title: "Find the move", text: () => cards()
-        ? "Your opponent moves first. Then solve it in your head, show the answer, and say whether you had it."
-        : wholeMode() ? "Your opponent moves first. Then play the winning moves: drag or tap a piece. Get one right and they reply, until the puzzle is won."
-        : "Your opponent moves first. Then play the move that matters: drag or tap a piece. Right, and the next crux comes at once." },
+    { title: "Welcome to Crux Drills", text: () => "Every chess puzzle turns on a move most players at that level miss: its <b>crux</b>. "
+        + "Here you drill just those moves, one at a time, until the ideas behind them stick." },
+    { target: ".boardwrap", title: "Play the move", text: () => cards()
+        ? "Your opponent moves first. Solve it in your head, show the answer, and say whether you had it."
+        : "Your opponent moves first; then drag or tap a piece. Right, and the next one comes at once. "
+          + "Wrong, and you see the answer, and why the tempting move fails." },
     { target: ".modeswitch", when: () => app.pz && app.pz.size > 0, title: "Drill, then puzzles",
-      text: () => "<b>Drill</b> cruxes to learn their groups. <b>Puzzles</b> gives you the lichess puzzles whose groups you've all learned "
-        + "(the number on it: how many are ready), to use the ideas in a whole puzzle. Switch any time." + kb(" Shortcut: M.") },
-    { target: ".actions", title: "Stuck?", text: () => `<b>Show answer</b>${kb(" (A)")} counts as a miss. After each puzzle, step through the solution `
-        + `with ‹ ›${kb(" or the arrow keys")}, copy the position's FEN, and go on to the next puzzle.`
-        + (engine.available() ? ` You can also play moves on the board and switch on <b>Stockfish</b>${kb(" (E)")} to analyse, as on lichess.` : "") },
-    { target: ".counts", title: "Today", text: () => wholeMode()
-        ? "<b>Due</b>: groups to review now. <b>Puzzles</b>: puzzles ready that you haven't done. <b>Learned</b>: groups you know."
-        : "<b>Due</b>: groups to review now. <b>New</b>: groups you can still start today. <b>Learned</b>: groups you know." },
-    { target: "#btnHistory", title: "History", text: () => "Your last puzzles, newest first: how each went, and where its group "
-        + "stood in the spaced repetition before and after. <b>Again</b> replays one." + kb(" Shortcut: H.") },
-    { target: "#btnProgress", title: "Progress", text: () => "Every group as a tile, coloured by how well you know it. "
-        + "Tap one to practise it, suspend it or start it over." + kb(" Shortcut: P.") },
-    { target: "#btnSettings", title: "Settings", text: () => "Slide the <b>rating</b> to the range you want, from beginner to grandmaster "
-        + `(${ratingLabel(ratingRange().lo, ratingRange().hi).replace("Up to", "up to").replace("All ratings", "all ratings")} now), `
-        + "drill with flashcards if you like, set new groups per day and review spacing, back up your progress, "
-        + "and see <b>What's new</b>." + kb(" Shortcut: S.") },
-    { target: "#btnSettings", when: () => sync.available(), title: "Sync your devices",
-      text: () => (sync.on() ? "Sync is on here. " : "")
-        + "The same progress on your phone and laptop: in <b>Settings</b>, set up <b>Sync</b>, then scan its QR code with your other device's camera. "
-        + "Works offline too: it catches up when you're back online. End-to-end encrypted." },
-    { when: () => store.hosted, title: "Works anywhere",
-      text: () => "Everything is kept on this device: the app opens at once and works with no connection, on a plane or in the mountains. "
-        + "New puzzles download in the background, and you'll see when they're ready."
-        + (pwa.standalone() ? "" : " You can also install it as an app" + (pwa.ios() ? ": Share, then <b>Add to Home Screen</b>." : " from your browser's menu.")) },
-    { target: "#btnTour", title: "That's it", text: () => "Your progress saves by itself. Take this tour again any time from here." }
+      text: () => "<b>Drill</b> teaches the ideas. <b>Puzzles</b> gives you whole lichess puzzles built from the ideas you've learned." },
+    { target: ".topbtns", title: "Everything else", text: () => "<b>Progress</b>: what you've learned and your history. "
+        + "<b>Settings</b>: your level and how much to practise. <b>Help</b>: this tour again, and how it all works." }
   ],
   // Oldest first. Each id is shown once; add new ones at the end.
   updates: [
-    { id: "first-try", target: ".counts", title: "Solved it first time? Move on",
-      text: () => "Solve a new group's first puzzle and it's learned at once, so you get on to <b>new groups</b> instead of repeating what you know. "
-        + "It still comes back for review, at growing intervals. New groups come first, with a review mixed in every few." },
-    { id: "stockfish", when: () => engine.available(), target: ".boardwrap", title: "Analyse with Stockfish",
-      text: () => `After a puzzle, play any moves on the board and switch on <b>Stockfish</b>${kb(" (E)")}: its evaluation, best lines and arrows, as on lichess. `
-        + "It runs on your device, offline too." },
-    { id: "sync", when: () => sync.available(), target: "#btnSettings", title: "Sync your devices",
-      text: () => (sync.on() ? "Sync is on here. " : "")
-        + "The same progress on your phone and laptop: in <b>Settings</b>, set up <b>Sync</b>, then scan its QR code with your other device's camera. "
-        + "Works offline too: it catches up when you're back online. End-to-end encrypted." },
-    { id: "offline", when: () => store.hosted, title: "Opens at once, works anywhere",
-      text: () => "Everything is kept on this device: the app opens instantly and works with no connection at all, "
-        + "on a plane or in the mountains. New puzzles download in the background (only the new ones), and you'll see when they're ready." },
-    { id: "cleaner-groups", target: "#btnProgress", title: "Cleaner groups",
-      text: () => "Small groups are now checked by <b>Maia</b>, the student model behind the puzzles: a group stays only if practising one of "
-        + "its puzzles really helps with the others. Fewer groups that mix two different ideas." },
-    { id: "rating", target: "#btnSettings", title: "Choose your rating range",
-      text: () => "In <b>Settings</b>, slide the <b>rating</b> to the range you want, from beginner to grandmaster level, and you get only puzzles in it: groups with none in range "
-        + "are left out, and the others give you their puzzles in range. It works offline: every puzzle is on your device." },
-    { id: "history", target: "#btnHistory", title: "History",
-      text: () => "Your last puzzles, newest first: how each one went, and where its group stood in the spaced repetition before and after "
-        + "(the same puzzle twice is two entries). <b>Again</b> replays one. It keeps 100 by default (Settings), syncs and works offline."
-        + kb(" Shortcut: H.") },
-    { id: "crux-ratings", when: () => app.ownRating && app.ownRating.size > 0, target: "#btnSettings", title: "Each crux rated on its own",
-      text: () => "A crux is often a later move of its puzzle, or a side line, so its puzzle's rating doesn't fit it. Now each one has its own: "
-        + "when it's the start of its puzzle, lichess's rating; otherwise its puzzle's rating, moved up or down by how <b>Maia</b>, an AI that plays like people, "
-        + "finds it compared with puzzle starts of that rating. "
-        + "The rating slider and History use it; a puzzle's details show both." },
-    { id: "main-line", when: () => app.sideLine && app.sideLine.size > 0, target: "#btnSettings", title: "Main line only",
-      text: () => "Some cruxes come from side lines: Maia, an AI that plays like people, defends differently from the lichess puzzle, "
-        + "and a new crux comes up there. In <b>Settings</b>, turn on <b>Main line only</b> to practise only the cruxes on the puzzles' own lines. "
-        + "It works offline and syncs with your other devices." },
-    { id: "whole-puzzles", when: () => false,      // superseded by "drills-first" target: ".counts", title: "Whole puzzles now",
-      text: () => "You now solve whole <b>lichess puzzles</b>, and every crux you get right in one <b>acquires</b> its group: "
-        + "you know that idea. Go wrong and you keep the groups of the moves you'd got right so far, but none after. "
-        + "A group that's due comes back in another puzzle that has it. Every group you'd practised before counts as acquired, "
-        + "on the schedule it had.<br><br>Prefer the old way? In <b>Settings</b>, choose <b>Cruxes only</b>: one move each, the one that matters." },
-    { id: "drills-first", when: () => app.pz && app.pz.size > 0, target: ".modeswitch", title: "Drills first",
-      text: () => "Crux Drills now starts where its name says: <b>drilling cruxes</b>, one move each, straight on to the next almost at once. "
-        + "Each group you learn by drilling unlocks the <b>puzzles</b> built from it: switch with this button" + kb(" (or M)")
-        + " to put the ideas together. Puzzles only gives you lichess puzzles whose crux groups you've all learned." }
+    // (the earlier pieces were seen, or are part of the tour now)
+    { id: "new-look", target: ".topbtns", title: "A cleaner look",
+      text: () => "Less on the screen while you solve. <b>History</b> is now a tab in <b>Progress</b>; "
+        + "<b>Help</b> has the tour and how it all works; and <b>Settings</b> starts with your level." }
   ],
   applies(s) { return !s.when || s.when(); },
   /* What's been shown is kept with the progress (state.news: "tour" and each update's id), so it
@@ -3852,7 +4065,7 @@ async function start() {
   engine.on = !!app.state.settings.engine;
   resumeOrNext();
   if (deckLoad.fetchChunk) deckLoad.pump();          // the rest of the puzzles, after the first one's
-  setTimeout(async () => { if (firstSync) await firstSync; tour.auto(); }, 1100);   // after the opening move has played
+  setTimeout(async () => { if (firstSync) await firstSync; await maybeAskLevel(); tour.auto(); }, 1100);   // after the opening move has played
 }
 start();
 </script>
