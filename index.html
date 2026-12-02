@@ -170,6 +170,7 @@ button, select, input { font: inherit; color: inherit; }
 .about a { color: var(--accent); text-decoration: none; }
 .done h2 { margin: 0 0 6px; font: 700 30px/1 var(--font-display); text-transform: uppercase; }
 .done p { margin: 0 0 12px; color: var(--muted); }
+.done .row { display: flex; flex-wrap: wrap; gap: 10px; }
 .foot { color: var(--muted); font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
 .keys { display: flex; flex-direction: column; gap: 6px; }
 .keys span { white-space: nowrap; }
@@ -455,7 +456,8 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
     <div class="done" id="done" hidden>
       <h2>All caught up</h2>
       <p id="doneText"></p>
-      <button class="btn" id="btnExtra" type="button">Practise ahead</button>
+      <div class="row"><button class="btn primary" id="btnMoreNew" type="button" hidden>50 more new groups today</button>
+      <button class="btn" id="btnExtra" type="button">Practise ahead</button></div>
     </div>
     <div class="foot"><span id="session"></span><span class="keys" id="keys"></span></div>
   </section>
@@ -490,8 +492,9 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
     <div class="opt" id="rowMainLine"><label for="optMainLine">Main line only<small>Only puzzles on the lichess puzzle's own line, not side lines where the opponent defends differently.</small></label><input class="switch" type="checkbox" id="optMainLine"></div>
     <div class="opt"><label for="optHistMax">History keeps<small>The last puzzles you did, with how each one went.</small></label>
       <select id="optHistMax"></select></div>
-    <div class="opt"><label for="optNew" id="lblNew">New groups per day</label><input type="number" id="optNew" min="0" max="200" step="1"></div>
-    <div class="opt"><label for="optRevMax">Reviews per day<small>0 = no limit.</small></label><input type="number" id="optRevMax" min="0" max="9999" step="1"></div>
+    <div class="opt"><label for="optNew" id="lblNew">New groups per day</label><input type="number" id="optNew" min="0" max="500" step="1"></div>
+    <div class="opt"><label for="optNewAll">No limit on new groups<small>As many new groups a day as you drill. Each comes back for review a few days later, so a big day means a big review day.</small></label><input class="switch" type="checkbox" id="optNewAll"></div>
+    <div class="opt"><label for="optRevMax">Reviews per day<small>Groups you've learned that come back. A few keep the drill mostly new tactics; the rest wait, oldest first. 0 = no limit.</small></label><input type="number" id="optRevMax" min="0" max="9999" step="1"></div>
     <div class="opt"><label for="optLearnN">Solves to learn a missed group<small>Solve a new group's first puzzle and it's learned at once.</small></label><input type="number" id="optLearnN" min="1" max="6" step="1"></div>
     <div class="opt"><label for="optSpacing">Time between reviews<small>Applies to every group from its next review.</small></label>
       <select id="optSpacing"><option value="60">Shorter</option><option value="100">Normal</option><option value="160">Longer</option></select></div>
@@ -924,7 +927,7 @@ const idb = {
 };
 
 const DEFAULT_SRS = {
-  reviewsPerDay: 0,        // 0 = no limit
+  reviewsPerDay: 10,       // 0 = no limit; a few a day, so drilling stays mostly new tactics
   newRatio: 2,             // new groups first: one due review after every this many new groups
   newOrder: "biggest",     // "biggest", "random", "smallest"
   reviewOrder: "due",      // "due", "weakest", "random"
@@ -944,24 +947,28 @@ const DEFAULT_SRS = {
 };
 /* Settings you can change: how you solve, auto-next, and four schedule knobs. The rest of DEFAULT_SRS is fixed. */
 const HISTORY_SIZES = [25, 50, 100, 250, 500, 1000];
-const DEFAULT_SETTINGS = { v: 4, historyMax: 100, practice: "cruxes", mode: "play", auto: true, engine: false, newPerDay: 20, rating: { lo: 600, hi: 3000 }, mainLine: false, srs: { ...DEFAULT_SRS } };
+const DEFAULT_SETTINGS = { v: 7, historyMax: 100, practice: "cruxes", mode: "play", auto: true, engine: false, newPerDay: 100, newUnlimited: true, rating: { lo: 600, hi: 3000 }, mainLine: false, srs: { ...DEFAULT_SRS } };
 function normalizeSettings(st) {
   const old = st.settings || {}, srs = old.srs || {};
   const pick = (k, d) => (typeof srs[k] === "number" && isFinite(srs[k]) ? srs[k] : d);
   // v2 (first-try learning): the old defaults (3 new groups a day, 3 solves) move to the new ones.
   const was = (v, oldDefault) => !old.v && v === oldDefault;
-  const newPerDay = typeof old.newPerDay === "number" && !was(old.newPerDay, 3) ? old.newPerDay : DEFAULT_SETTINGS.newPerDay;
+  // v5: drilling is fast, so 100 new groups a day; the old default of 20 moves up with it.
+  const newPerDay = typeof old.newPerDay === "number" && !was(old.newPerDay, 3) && !((old.v || 0) < 5 && old.newPerDay === 20)
+    ? old.newPerDay : DEFAULT_SETTINGS.newPerDay;
   const learnN = was(srs.learnN, 3) ? DEFAULT_SRS.learnN : pick("learnN", DEFAULT_SRS.learnN);
   // v4 (drills first): everyone starts on drilling cruxes, going straight on to the next.
   const v4 = (old.v || 0) < 4;
   st.settings = {
-    v: 4,
+    v: 7,
     // What you practise: drill cruxes (one move each), or puzzles (whole lichess puzzles whose crux groups you've learned)
     practice: !v4 && old.practice === "puzzles" ? "puzzles" : "cruxes",
     mode: old.mode === "cards" ? "cards" : "play",
     auto: v4 ? true : !!old.auto,
     engine: !!old.engine,
     newPerDay,
+    // No limit on new groups a day: the default from v6 (everyone moves to it once; the number stays for turning it off)
+    newUnlimited: (old.v || 0) < 6 ? true : !!old.newUnlimited,
     historyMax: HISTORY_SIZES.includes(+old.historyMax) ? +old.historyMax : 100,   // puzzles kept in History
     // Ratings to practise: 0 = no limit on that side.
     // (before v3 there was no rating setting: everyone starts from the default range)
@@ -969,7 +976,9 @@ function normalizeSettings(st) {
       ? { lo: Math.max(0, Math.round(+old.rating.lo || 0)), hi: Math.max(0, Math.round(+old.rating.hi || 0)) }
       : { ...DEFAULT_SETTINGS.rating },
     mainLine: !!old.mainLine,   // only cruxes on their puzzle's main line
-    srs: { ...DEFAULT_SRS, reviewsPerDay: pick("reviewsPerDay", 0), learnN, mod: pick("mod", 100) }
+    // v7: 10 reviews a day by default; the old default (0, no limit) moves to it once
+    srs: { ...DEFAULT_SRS, reviewsPerDay: (old.v || 0) < 7 && !srs.reviewsPerDay ? DEFAULT_SRS.reviewsPerDay : pick("reviewsPerDay", 0),
+           learnN, mod: pick("mod", 100) }
   };
   st.suspended = st.suspended || {};
   st.news = st.news && typeof st.news === "object" ? st.news : {};   // tour and update pieces seen (synced)
@@ -1247,7 +1256,7 @@ const sched = {
     };
     return {
       due: this.dueList(now).length,
-      newLeft: Math.min(Math.max(0, app.state.settings.newPerDay - d.newDone - sync.othersToday().newDone), this.newList().length),
+      newLeft: Math.min(Math.max(0, this.newAllowed() - d.newDone - sync.othersToday().newDone), this.newList().length),
       learned: app.deck.groups.filter(g => { const s = this.gs(g.sig); return s && s.status === "review"; }).length
     };
   },
@@ -1266,8 +1275,12 @@ const sched = {
     if (!g) return null;
     return { group: g, crux: this.pickCrux(g) };
   },
-  /* With nothing due: a group you're learning that's due soon; with Practise ahead, the next due of all. */
+  /* New groups allowed today: the daily number, plus any extra you asked for today (the done screen's button). */
+  newAllowed() { const s = app.state.settings; return s.newUnlimited ? Infinity : s.newPerDay + (this.daily().extraNew || 0); },
+  /* Practise ahead (the done screen's button): a group you're learning that's due soon, else the next due of
+     all. Without it, nothing comes before it's due: no loop of the same few cruxes once today's new groups are done. */
   soon(now, ahead) {
+    if (!ahead) return null;
     let g = app.deck.groups.filter(x => { const s = this.gs(x.sig); return s && this.active(x) && (s.status === "learning" || s.status === "relearn") && s.due <= now + this.P().ahead * MIN; })
       .sort((a, b) => this.gs(a.sig).due - this.gs(b.sig).due)[0] || null;
     if (!g && ahead) {
@@ -1374,7 +1387,9 @@ const sched = {
     if (!s || s.status === "learning") {
       const step = s ? s.step : 0;                     // new groups start with their primers, in order
       const primers = g.primers.filter(id => mine.includes(id));
-      if (step < primers.length) return primers[step];
+      const h = s && s.lastCrux && app.state.cruxes[s.lastCrux];
+      // ... but after a miss, another of its cruxes (when it has one): the idea, not the position you just saw
+      if (step < primers.length && !(primers[step] === s?.lastCrux && h && h.lastOk === false)) return primers[step];
     }
     const seen = app.state.seen;
     const last = s && s.lastCrux;
@@ -1851,7 +1866,8 @@ function renderFocus() {
   if (g) $("btnFocusExit").textContent = f.drill ? "← Main drill" : "← Back to regular puzzles";
 }
 const AUTO_CRUX_MS = 300, AUTO_PUZZLE_MS = 1600;
-function stopTimers() { clearTimeout(app.timer); clearTimeout(app.playTimer); clearTimeout(app.introTimer); app.timer = app.playTimer = app.introTimer = null; $("btnNext").textContent = "Next puzzle"; }
+function stopTimers() {
+  clearTimeout(app.doneTimer); clearTimeout(app.timer); clearTimeout(app.playTimer); clearTimeout(app.introTimer); app.timer = app.playTimer = app.introTimer = null; $("btnNext").textContent = "Next puzzle"; }
 function nextPuzzle() {
   stopTimers();
   const nx = sched.next(Date.now(), app.ahead);
@@ -1914,7 +1930,11 @@ function wholeCrux(P) {
 function showDone() {
   app.cur = null; ui.live = false; ui.arrows = []; ui.render();
   renderAtoms(null);
-  const upcoming = app.deck.groups.map(g => sched.gs(g.sig)).filter(s => s && s.status !== "new").map(s => s.due).sort((a, b) => a - b)[0];
+  // What comes back next: a group you're learning, or a review if today's reviews aren't used up (else tomorrow's)
+  const capped = sched.reviewsLeft() === 0;
+  const upcoming = app.deck.groups.map(g => sched.gs(g.sig))
+    .filter(s => s && s.status !== "new" && !(capped && s.status === "review") && s.due > Date.now() - 1000)
+    .map(s => s.due).sort((a, b) => a - b)[0];
   const whole = wholeMode();
   $("btnExtra").textContent = whole ? "Drill cruxes" : "Practise ahead";
   if (whole) {
@@ -1939,12 +1959,15 @@ function showDone() {
     setMsg("", ""); $("lines").hidden = true; $("fenRow").classList.add("off"); showEngineBox(false); setActions("none");
     return;
   }
-  if (sched.reviewsLeft() === 0 && sched.reviewsDue(Date.now()).length) txt = "You've done today's reviews.";
-  if (upcoming) txt += ` The next review is ${whenText(upcoming)}.`;
-  if (left > 0) txt += whole ? ` ${left} puzzles with crux groups new to you are left; you've done today's new puzzles.`
-                             : ` ${left} groups are still new; you've started today's new groups.`;
-  else if (whole) txt += " You've acquired every crux group in your range.";
+  const waiting = sched.reviewsDue(Date.now()).length;
+  if (sched.reviewsLeft() === 0 && waiting) txt = `You've done today's ${sched.P().reviewsPerDay} reviews (${waiting} more wait for another day).`;
+  if (upcoming) txt += ` The next group comes back ${whenText(upcoming)}${upcoming - Date.now() < 3 * 3600000 ? " (it starts by itself)" : ""}.`;
+  if (left > 0) { const n = sched.newAllowed(); txt += ` You've had today's ${n} new group${n === 1 ? "" : "s"}; ${left} more are waiting.`; }
   $("doneText").textContent = txt;
+  $("btnMoreNew").hidden = !(left > 0);
+  // Something coming back soon (a group you're learning): start it by itself when it's due.
+  clearTimeout(app.doneTimer);
+  if (upcoming && upcoming - Date.now() < 3 * 3600000) app.doneTimer = setTimeout(() => { if (!app.cur) nextPuzzle(); }, Math.max(0, upcoming - Date.now()) + 500);
   $("done").hidden = false;
   $("prompt").textContent = ""; $("prompt").className = "prompt";
   setMsg("", ""); $("lines").hidden = true;
@@ -2398,6 +2421,12 @@ $("btnGroupMore").addEventListener("click", secondaryNext);
 $("btnFocusExit").addEventListener("click", () => { endFocus(); if (!app.cur || app.cur.finished) nextPuzzle(); });
 $("btnHad").addEventListener("click", () => judge(true));
 $("btnMissed").addEventListener("click", () => judge(false));
+$("btnMoreNew").addEventListener("click", () => {
+  const d = sched.daily();
+  d.extraNew = (d.extraNew || 0) + 50;
+  store.save(app.state);
+  nextPuzzle();
+});
 $("btnExtra").addEventListener("click", () => { if (wholeMode()) return setPractice("cruxes"); app.ahead = true; nextPuzzle(); });
 document.addEventListener("keydown", ev => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
@@ -2538,7 +2567,7 @@ function openSettings() {
   if (dlgS.open || $("dlgProgress").open) return;
   const s = app.state.settings;
   $("optMode").value = s.mode; $("optAuto").checked = s.auto; $("optMainLine").checked = !!s.mainLine;
-  $("optNew").value = s.newPerDay; $("optRevMax").value = s.srs.reviewsPerDay; $("optLearnN").value = s.srs.learnN;
+  $("optNew").value = s.newPerDay; $("optNewAll").checked = !!s.newUnlimited; $("optNew").disabled = !!s.newUnlimited; $("optRevMax").value = s.srs.reviewsPerDay; $("optLearnN").value = s.srs.learnN;
   $("optSpacing").value = closestSpacing(s.srs.mod);
   const v = window.CRUX_VERSION;                    // the app's git commit (publish_site.py puts it in)
   $("siteVersion").hidden = !v;
@@ -2562,6 +2591,7 @@ function practiceShown() {
 }
 $("optPractice").addEventListener("change", () => { practiceShown(); ratingShown(); });
 $("optMode").addEventListener("change", practiceShown);
+$("optNewAll").addEventListener("change", () => { $("optNew").disabled = $("optNewAll").checked; });
 $("btnWhatsNew").addEventListener("click", () => { dlgS.close(); tour.start(tour.updates.filter(u => tour.applies(u))); });
 /* The rating slider: 400 to 3300 in steps of 100 (lichess puzzles run from 400 to about 3300). A handle at
    either end means no limit that way, so puzzles rated beyond (a 3330 one, say) are never left out. */
@@ -2661,7 +2691,8 @@ dlgS.addEventListener("close", () => {
   const modeChanged = s.mode !== $("optMode").value, practiceChanged = s.practice !== $("optPractice").value;
   s.practice = $("optPractice").value;
   s.mode = $("optMode").value; s.auto = $("optAuto").checked;
-  s.newPerDay = num("optNew", 0, 200, s.newPerDay);
+  s.newPerDay = num("optNew", 0, 500, s.newPerDay);
+  s.newUnlimited = $("optNewAll").checked;
   s.srs.reviewsPerDay = num("optRevMax", 0, 9999, s.srs.reviewsPerDay);
   s.srs.learnN = num("optLearnN", 1, 6, s.srs.learnN);
   if ($("optSpacing").value !== closestSpacing(s.srs.mod)) s.srs.mod = +$("optSpacing").value;
