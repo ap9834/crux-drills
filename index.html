@@ -3,8 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+/* New here (nothing saved yet): black from the very first frame, until the rating question has been answered,
+   so nothing (the header, a puzzle loading) shows and changes behind it. start() takes it away. */
+try {
+  const k = "cruxdrills:" + decodeURIComponent(location.pathname.replace(/[^/]*$/, "")) + "state";
+  const st = JSON.parse(localStorage.getItem(k) || "null"), set = st && st.settings;
+  if (!(set && (set.levelAsked || set.level)) && !(st && st.sync)) document.documentElement.classList.add("firstrun");
+} catch (e) { /* no storage: as usual */ }
+</script>
+<style>
+html.firstrun, html.firstrun body { background: #000; }
+html.firstrun body > :not(#dlgLevel) { visibility: hidden; }
+</style>
 <title>Crux Drills</title>
-<script>window.CRUX_VERSION = {"commit": "2e6c3bd", "subject": "made setup less jarring through black screen", "at": 1796259461, "changed": false};</script>
+<script>window.CRUX_VERSION = {"commit": "95487cf", "subject": "made first time epxerince better and made notifs better", "at": 1796263892, "changed": false};</script>
 <script>window.CRUX_DECK_URL = "deck/index.json";</script>
 <script>window.CRUX_ENGINE = "engine/stockfish-19-lite-single.js";</script>
 <script>window.CRUX_FLAGS = "https://script.google.com/macros/s/AKfycby69_MJSwBs9jFqUpzoIxy5xLRyON5SGxIhfqYJm7Z7YmuBjNGBbb_KfWcZSLtvZ2e-bg/exec";</script>
@@ -428,12 +441,14 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 .statusrow .modeswitch { flex: none; }
 .msg:empty { display: none; }
 .lines .about { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 2px; }
-/* notes float over the page instead of pushing it down */
-.notice { position: fixed; z-index: 40; top: 58px; left: 50%; transform: translateX(-50%); margin: 0;
-          width: min(560px, calc(100vw - 16px)); background: var(--panel); box-shadow: 0 10px 30px rgba(0,0,0,.6); padding-right: 36px; }
+/* Notes float at the bottom, never over the board: centred on phones held upright (under the board);
+   on wider screens placeToasts() puts them bottom left beside the board, or else under the panel on the right. */
+#toasts { position: fixed; z-index: 40; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%);
+          width: min(480px, calc(100vw - 16px)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+#toasts .notice { position: relative; margin: 0; pointer-events: auto; background: var(--panel); box-shadow: 0 8px 24px rgba(0,0,0,.55);
+                  padding: 7px 34px 7px 11px; font-size: 13px; line-height: 1.4; }
 .notice .nclose { position: absolute; top: 4px; right: 6px; border: 0; background: none; color: var(--muted); font-size: 20px; line-height: 1; padding: 4px 6px; cursor: pointer; }
 .notice .nclose:hover { color: var(--ink); }
-.notice.deckload { top: auto; bottom: 10px; }
 /* dialogs: never wider or taller than the screen */
 dialog { max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; }
 .opt > label { min-width: 0; }
@@ -495,7 +510,6 @@ details.more > summary:hover { color: var(--ink); }
   .prompt { font-size: 21px; }
   .modeswitch { padding: 2px; }
   .modeswitch button { padding: 6px 11px; font-size: 14px; }
-  .notice { top: 54px; }
 }
 @media (max-width: 640px) {
   .top { padding: 7px 10px; gap: 10px; }
@@ -569,8 +583,7 @@ details.more > summary:hover { color: var(--ink); }
   </span>
   <button class="btn ib" id="btnTour" type="button" title="Tour" aria-label="Tour" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.3 2.4c-.55.22-.9.75-.9 1.35v.55"/><path d="M12 17h.01" stroke-width="2.6"/></g></svg><span class="lbl">Tour</span></button>
 </header>
-<div class="notice" id="notice" hidden></div>
-<div class="notice deckload" id="deckLoad" hidden></div>
+<div id="toasts"><div class="notice" id="notice" hidden></div><div class="notice deckload" id="deckLoad" hidden></div></div>
 <main class="main">
   <div class="boardcol">
     <div class="boardwrap">
@@ -1042,6 +1055,7 @@ const deckLoad = {
   progress(t0, failed) {
     const bar = $("deckLoad");
     if (!bar) return;
+    if (bar.hidden) placeToasts();
     if (failed) {
       bar.hidden = false;
       bar.innerHTML = `Couldn't download ${failed} of ${this.total} parts of the puzzles (offline?). They load the next time you're online.`;
@@ -1877,7 +1891,20 @@ const app = {
   view: null
 };
 /* A note at the top, over the page (it never pushes the board down): it goes by itself after a while, or tap ×. */
+/* Where the notes go (see #toasts): beside the board, bottom left, if there's room; else under the side panel. */
+function placeToasts() {
+  const t = $("toasts"), st = t.style, W = innerWidth, gap = 12;
+  st.left = st.width = st.transform = "";
+  if (W < 900 && !matchMedia("(min-aspect-ratio: 4/3)").matches) return;      // a phone held upright: bottom centre
+  const b = $("board").getBoundingClientRect();
+  if (!b.width) return;
+  if (b.left - 2 * gap >= 260) { st.left = gap + "px"; st.width = Math.min(380, b.left - 2 * gap) + "px"; }
+  else { st.left = Math.round(b.right + gap) + "px"; st.width = Math.max(200, Math.min(420, W - b.right - 2 * gap)) + "px"; }
+  st.transform = "none";
+}
+window.addEventListener("resize", () => placeToasts());
 function showNotice(html, ms = 9000) {
+  placeToasts();
   const n = $("notice");
   clearTimeout(showNotice.t);
   n.innerHTML = html ? html + `<button type="button" class="nclose" aria-label="Close">×</button>` : "";
@@ -2055,10 +2082,11 @@ function setLevel(r) {
   if (app.cur && !app.cur.finished && !(app.cur.whole ? sched.pzInRange(app.cur.c.id) : inRatingRange(app.cur.c.id, set.rating.lo, set.rating.hi))) nextPuzzle();
   else if (!app.cur) nextPuzzle();
 }
-let levelDone = null;
+let levelDone = [];                                   // all waiting on the level window (startup may be one)
 function openLevel(first = false) {
   return new Promise(resolve => {
-    levelDone = resolve;
+    levelDone.push(resolve);
+    if ($("dlgLevel").open) return;                   // already asking: this waits on the same answer
     // the first time: a welcome on black, before any puzzle is shown; later (Settings): over the board
     $("dlgLevel").classList.toggle("first", first);
     $("levelKicker").hidden = $("levelLater").hidden = !first;
@@ -2088,7 +2116,7 @@ $("btnLevelSkip").addEventListener("click", () => {
 });
 $("dlgLevel").addEventListener("close", () => {
   if (!app.state.settings.levelAsked) { app.state.settings.levelAsked = true; store.save(app.state); }
-  const f = levelDone; levelDone = null; if (f) f();
+  const fs = levelDone; levelDone = []; fs.forEach(f => f());
 });
 /* New here, or still on the rating range everyone started with: asked once, before the tour. */
 function needsLevel() {
@@ -2761,7 +2789,8 @@ $("btnBack").addEventListener("click", () => step(-1));
 $("btnFwd").addEventListener("click", () => step(1));
 $("btnNext").addEventListener("click", primaryNext);
 $("btnGroupMore").addEventListener("click", secondaryNext);
-$("btnFocusExit").addEventListener("click", () => { endFocus(); if (!app.cur || app.cur.finished) nextPuzzle(); });
+// Back to the main drill at once: the group's crux on the board is left as it is (nothing counted for it)
+$("btnFocusExit").addEventListener("click", () => { endFocus(); nextPuzzle(); });
 $("btnFlag").addEventListener("click", () => { const g = app.focus && app.groupBySig.get(app.focus.sig); if (g) flags.tap(g); });
 $("btnHad").addEventListener("click", () => judge(true));
 $("btnMissed").addEventListener("click", () => judge(false));
@@ -4276,11 +4305,12 @@ async function start() {
   // New here: the level first, on black, so the first puzzle starts (opening move and all) once it's chosen.
   // (With sync on, it may come from another device: asked later, if still needed.)
   if (!sync.on() && needsLevel()) { app.booting = true; await maybeAskLevel(true); app.booting = false; }
+  document.documentElement.classList.remove("firstrun");   // (the black from the first frame, if any)
   resumeOrNext();
   if (deckLoad.fetchChunk) deckLoad.pump();          // the rest of the puzzles, after the first one's
   setTimeout(async () => { if (firstSync) await firstSync; await maybeAskLevel(); tour.auto(); }, 1100);   // after the opening move has played
 }
-start();
+start().catch(e => { document.documentElement.classList.remove("firstrun"); throw e; });
 </script>
 </body>
 </html>
