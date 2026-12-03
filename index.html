@@ -17,7 +17,7 @@ html.firstrun, html.firstrun body { background: #000; }
 html.firstrun body > :not(#dlgLevel) { visibility: hidden; }
 </style>
 <title>Crux Drills</title>
-<script>window.CRUX_VERSION = {"commit": "b79e09b", "subject": "fixed streak syncing across browsers", "at": 1796268718, "changed": false};</script>
+<script>window.CRUX_VERSION = {"commit": "2832a89", "subject": "added graph view", "at": 1796269653, "changed": false};</script>
 <script>window.CRUX_DECK_URL = "deck/index.json";</script>
 <script>window.CRUX_ENGINE = "engine/stockfish-19-lite-single.js";</script>
 <script>window.CRUX_FLAGS = "https://script.google.com/macros/s/AKfycby69_MJSwBs9jFqUpzoIxy5xLRyON5SGxIhfqYJm7Z7YmuBjNGBbb_KfWcZSLtvZ2e-bg/exec";</script>
@@ -499,6 +499,32 @@ details.more > summary:hover { color: var(--ink); }
        padding: 8px 14px; border-radius: 7px; cursor: pointer; }
 .tab:hover { color: var(--ink); }
 .tab.on { background: var(--accent); color: #00142b; cursor: default; }
+/* Chart tab */
+.chartdlg { gap: 12px; }
+.chartctl { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.seg { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: #0b0c0f; }
+.seg button { border: 0; background: none; color: var(--muted); font: 600 13px/1 var(--font-body); padding: 7px 10px; border-radius: 6px; cursor: pointer; }
+.seg button:hover { color: var(--ink); }
+.seg button.on { background: #262b36; color: var(--ink); }
+.chead { min-height: 52px; }
+.cval { font: 700 30px/1.1 var(--font-display); color: var(--ink); font-variant-numeric: tabular-nums; }
+.cval small { font: 600 14px var(--font-body); color: var(--muted); margin-left: 6px; }
+.csub { font-size: 13px; color: var(--muted); margin-top: 3px; font-variant-numeric: tabular-nums; }
+.csub .up { color: var(--good); font-weight: 700; } .csub .down { color: var(--bad); font-weight: 700; }
+.cplot { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.cplot svg { display: block; width: 100%; overflow: visible; }
+.cplot .grid line { stroke: var(--line); stroke-width: 1; }
+.cplot .grid text, .cplot .xax text { fill: var(--muted); font: 11px var(--font-body); font-variant-numeric: tabular-nums; }
+.cplot .cempty { padding: 50px 10px; text-align: center; color: var(--muted); font-size: 14px; border: 1px dashed var(--line); border-radius: 10px; }
+.cstats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.cstats div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #0b0c0f; min-width: 0; }
+.cstats b { display: block; font: 700 20px/1.2 var(--font-display); color: var(--ink); font-variant-numeric: tabular-nums; }
+.cstats span { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) {
+  .cstats { grid-template-columns: repeat(2, 1fr); }
+  .seg button { padding: 7px 8px; }
+  .cval { font-size: 26px; }
+}
 #dlgProgress, #dlgHistory { height: min(760px, calc(100vh - 16px)); height: min(760px, calc(100dvh - 16px)); }
 
 @media (max-width: 899px) {
@@ -718,21 +744,37 @@ details.more > summary:hover { color: var(--ink); }
     <p><b>Your progress</b> is kept on this device, works offline, and can sync between devices (Settings).</p>
     <h3>Keyboard</h3>
     <p class="keylist"><kbd>A</kbd> show answer · <kbd>Enter</kbd> next · <kbd>←</kbd><kbd>→</kbd> step through ·
-      <kbd>M</kbd> drill / puzzles · <kbd>G</kbd> drill its group · <kbd>P</kbd> progress · <kbd>H</kbd> history ·
+      <kbd>M</kbd> drill / puzzles · <kbd>G</kbd> drill its group · <kbd>P</kbd> progress · <kbd>H</kbd> history · <kbd>C</kbd> chart ·
       <kbd>S</kbd> settings · <kbd>E</kbd> Stockfish · <kbd>?</kbd> help</p>
   </div>
 </dialog>
 
 <dialog id="dlgHistory" class="wide">
-  <div class="dlghead"><div class="tabs" role="tablist"><button type="button" class="tab" id="tabToProgress">Progress</button><button type="button" class="tab on">History</button></div>
+  <div class="dlghead"><div class="tabs" role="tablist"><button type="button" class="tab" id="tabToProgress">Progress</button><button type="button" class="tab on">History</button><button type="button" class="tab" data-tochart>Chart</button></div>
     <button class="btn ib xbtn" type="button" id="btnHistClose" title="Close (Esc)" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
   <div class="dlg">
     <p class="hint" id="histInfo"></p>
     <div class="hist" id="histList"></div>
   </div>
 </dialog>
+<dialog id="dlgChart" class="wide">
+  <div class="dlghead"><div class="tabs" role="tablist"><button type="button" class="tab" data-tab="progress">Progress</button><button type="button" class="tab" data-tab="history">History</button><button type="button" class="tab on">Chart</button></div>
+    <button class="btn ib xbtn" type="button" id="btnChartClose" title="Close (Esc)" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+  <div class="dlg chartdlg">
+    <div class="chartctl">
+      <div class="seg" id="chartMetric" role="group" aria-label="What to show">
+        <button type="button" data-m="learned">Learned</button><button type="button" data-m="done">Puzzles</button><button type="button" data-m="acc">Accuracy</button></div>
+      <div class="seg" id="chartRange" role="group" aria-label="Time frame">
+        <button type="button" data-r="7">1W</button><button type="button" data-r="30">1M</button><button type="button" data-r="91">3M</button><button type="button" data-r="365">1Y</button><button type="button" data-r="0">All</button></div>
+    </div>
+    <div class="chead"><div class="cval" id="chartVal"></div><div class="csub" id="chartSub"></div></div>
+    <div class="cplot" id="chartPlot"></div>
+    <div class="cstats" id="chartStats"></div>
+    <p class="hint" id="chartNote"></p>
+  </div>
+</dialog>
 <dialog id="dlgProgress" class="wide">
-  <div class="dlghead"><div class="tabs" role="tablist"><button type="button" class="tab on">Progress</button><button type="button" class="tab" id="tabToHistory">History</button></div>
+  <div class="dlghead"><div class="tabs" role="tablist"><button type="button" class="tab on">Progress</button><button type="button" class="tab" id="tabToHistory">History</button><button type="button" class="tab" data-tochart>Chart</button></div>
     <button class="btn ib xbtn" type="button" id="btnProgClose" title="Close (Esc)" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
   <div class="dlg">
     <p id="progSummary"></p>
@@ -1202,6 +1244,7 @@ function normalizeSettings(st) {
   st.news = st.news && typeof st.news === "object" ? st.news : {};   // tour and update pieces seen (synced)
   st.history = st.history && typeof st.history === "object" ? st.history : {};   // puzzles done, by entry id (synced)
   st.puzzles = st.puzzles && typeof st.puzzles === "object" ? st.puzzles : {};   // whole puzzles done (synced)
+  st.stats = st.stats && typeof st.stats === "object" ? st.stats : {};   // by device and day: done, right, learned (synced; the Chart)
   if (!st.days || typeof st.days !== "object") {                   // puzzles done by day, for the streak (synced)
     st.days = {};
     for (const e of Object.values(st.history)) { const k = dayKey(new Date(e.t)); st.days[k] = (st.days[k] || 0) + 1; }
@@ -2028,9 +2071,9 @@ function updateCounts() {
   const engKey = (engine.available() ? " · <kbd>E</kbd> Stockfish" : "") + (app.focus ? ` · <kbd>G</kbd> ${drill ? "main drill" : "another with the group"}` : "")
     + (!app.focus && missedGroup() ? " · <kbd>G</kbd> drill its group" : "");
   $("keys").innerHTML = cards()
-    ? "<span><kbd>A</kbd> show answer · <kbd>Y</kbd> had it · <kbd>N</kbd> missed it · <kbd>←</kbd><kbd>→</kbd> step</span><span><kbd>H</kbd> history · <kbd>P</kbd> progress · <kbd>S</kbd> settings" + engKey + "</span>"
+    ? "<span><kbd>A</kbd> show answer · <kbd>Y</kbd> had it · <kbd>N</kbd> missed it · <kbd>←</kbd><kbd>→</kbd> step</span><span><kbd>H</kbd> history · <kbd>P</kbd> progress · <kbd>C</kbd> chart · <kbd>S</kbd> settings" + engKey + "</span>"
     : `<span><kbd>A</kbd> show answer · <kbd>Enter</kbd> ${drill ? "next crux" : app.focus ? "back to regular" : "next"} · <kbd>←</kbd><kbd>→</kbd> step</span>`
-    + "<span><kbd>H</kbd> history · <kbd>P</kbd> progress · <kbd>S</kbd> settings" + engKey + "</span>";
+    + "<span><kbd>H</kbd> history · <kbd>P</kbd> progress · <kbd>C</kbd> chart · <kbd>S</kbd> settings" + engKey + "</span>";
 }
 function setVerdict(cls, title, text) {
   $("prompt").textContent = title; $("prompt").className = "prompt v " + cls;
@@ -2137,16 +2180,33 @@ $("btnHelpClose").addEventListener("click", () => $("dlgHelp").close());
 $("btnHelpTour").addEventListener("click", () => { $("dlgHelp").close(); tour.start(); });
 /* ---- Progress and History: two tabs of one window */
 $("tabToHistory").addEventListener("click", () => { $("dlgProgress").close(); openHistory(); });
+document.querySelectorAll("[data-tochart]").forEach(b => b.addEventListener("click", () => { b.closest("dialog").close(); openChart(); }));
+document.querySelectorAll("#dlgChart [data-tab]").forEach(b => b.addEventListener("click", () => {
+  $("dlgChart").close(); b.dataset.tab === "history" ? openHistory() : openProgress();
+}));
 $("tabToProgress").addEventListener("click", () => { $("dlgHistory").close(); openProgress(); });
 /* Drill or Puzzles: switch at once (whatever's on the board is left as it is: nothing is graded). */
+/* Switching away from a crux or puzzle you haven't touched (no move, no answer shown) keeps it for that side:
+   switching back, it's there again, as it was (with the group drill it was part of). */
 function setPractice(v) {
   const s = app.state.settings;
   if (s.practice === v) return;
+  const cur = app.cur, park = app.parked || (app.parked = {});
+  park[s.practice] = cur && !cur.finished && !cur.review && cur.idx === 0 && !app.waiting
+    ? { g: cur.group ? cur.group.sig : null, id: cur.c.id, whole: !!cur.whole, focus: app.focus } : null;
   s.practice = v;
   store.save(app.state);
-  endFocus();
+  app.focus = null;
   app.ahead = false;
-  nextPuzzle();
+  const back = park[v];
+  park[v] = null;
+  const ok = back && (back.whole ? app.pz.has(back.id) && wholeMode() : app.byId.has(back.id) && (!back.g || app.groupBySig.has(back.g)));
+  if (ok) {
+    app.focus = back.focus && app.groupBySig.has(back.focus.sig) ? back.focus : null;
+    renderFocus(); updateCounts();
+    $("done").hidden = true;
+    startWhenLoaded(back.g ? app.groupBySig.get(back.g) : null, back.id, back.whole);
+  } else { renderFocus(); updateCounts(); nextPuzzle(); }
 }
 function renderModeSwitch() {
   const has = app.pz && app.pz.size > 0;
@@ -2848,10 +2908,254 @@ document.addEventListener("keydown", ev => {
   else if (lower === "n") judge(false);
   else if (lower === "p") openProgress();
   else if (lower === "h") openHistory();
+  else if (lower === "c") openChart();
   else if (lower === "m" && !$("modeSwitch").hidden) setPractice(wholeMode() ? "cruxes" : "puzzles");
   else if (lower === "g" && !$("focusRow").hidden) secondaryNext();
   else if (lower === "e" && !$("engineBox").hidden) setEngine(!engine.on);
 });
+
+/* ------------------------------------------------------------------ chart */
+/* Progress over time, like a stock chart: groups learned, puzzles done a day, or how many you got right;
+   over a week, a month, three months, a year or everything. Drag across it (or hover) to read a day.
+   From st.stats (per device and day: done, right, learned; synced, so devices add up), filled in before
+   it existed from st.days (done by day) and the history (right or not; and, walking back from today's
+   count, groups learned and lost). */
+function statsDevice() {
+  let d = lsGet(PAGE_KEY + "dev");
+  if (!d) { d = Math.random().toString(36).slice(2, 8); lsSet(PAGE_KEY + "dev", d); }
+  return d;
+}
+function learnedCount() {
+  if (!app.deck) return 0;
+  let n = 0;
+  for (const g of app.deck.groups) { const s = app.state.groups[g.sig]; if (s && s.status === "review") n++; }
+  return n;
+}
+const DAYMS = 86400000;
+function dayStart(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+function keyOfDay(t) { return dayKey(new Date(t)); }
+const chart = {
+  pref: null,
+  P() { return this.pref || (this.pref = Object.assign({ m: "learned", r: 30 }, lsGet(PAGE_KEY + "chart") || {})); },
+  setPref(k, v) { this.P()[k] = v; lsSet(PAGE_KEY + "chart", this.P()); this.render(); },
+  /* Every day from the first with anything to today: {t, n, ok, graded, L} (L: learned at the day's end, or null). */
+  days() {
+    const st = app.state, by = new Map(), get = k => by.get(k) || (by.set(k, { n: 0, ok: 0, graded: 0, sN: 0, sOk: 0, L: null, Lt: 0, hN: 0, hOk: 0 }), by.get(k));
+    for (const [k, v] of Object.entries(st.stats || {})) {
+      const day = k.slice(k.indexOf("|") + 1), x = get(day);
+      x.sN += v.n || 0; x.sOk += v.ok || 0;
+      if (typeof v.L === "number" && (v.t || 0) >= x.Lt) { x.L = v.L; x.Lt = v.t || 0; }
+    }
+    for (const [day, n] of Object.entries(st.days || {})) get(day).dN = n;
+    const H = Object.values(st.history || {}).filter(e => e && e.t).sort((a, b) => a.t - b.t);
+    for (const e of H) { const x = get(keyOfDay(e.t)); x.hN++; if (e.ok) x.hOk++; }
+    // groups learned before the numbers were kept: from today's count, back through the history's changes
+    const isL = o => !!o && o.st === "review";
+    const delta = e => e.p ? (e.gs || []).reduce((d, r) => d + (isL(r.a) - isL(r.b)), 0) : (e.b || e.a ? isL(e.a) - isL(e.b) : 0);
+    const back = new Map();
+    let L = learnedCount();
+    for (let i = H.length - 1; i >= 0; i--) {
+      const k = keyOfDay(H[i].t);
+      if (!back.has(k)) back.set(k, L);                  // the day's end: after its last entry
+      L -= delta(H[i]);
+    }
+    // the days, in order
+    const keys = [...by.keys()];
+    if (!keys.length) return [];
+    const parse = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d).getTime(); };
+    let t0 = Math.min(...keys.map(parse));
+    const end = dayStart(Date.now()), out = [];
+    let lastL = null;
+    for (let t = dayStart(t0); t <= end; t = dayStart(t + DAYMS * 1.5)) {
+      const k = keyOfDay(t), x = by.get(k) || {};
+      const n = Math.max(x.sN || 0, x.dN || 0, x.hN || 0);
+      // right or not: from whichever knows more of the day's puzzles
+      const useS = (x.sN || 0) >= (x.hN || 0);
+      const graded = useS ? x.sN || 0 : x.hN || 0, ok = useS ? x.sOk || 0 : x.hOk || 0;
+      let Lday = typeof x.L === "number" ? x.L : back.has(k) ? back.get(k) : null;
+      if (Lday === null) Lday = lastL;                   // nothing happened: as the day before
+      if (Lday !== null) lastL = Lday;
+      out.push({ t, k, n, ok, graded, L: Lday });
+    }
+    if (out.length) out[out.length - 1].L = learnedCount();   // today: as it is now
+    return out;
+  },
+  streaks(days) {
+    let best = 0, run = 0;
+    for (const d of days) { run = d.n ? run + 1 : 0; best = Math.max(best, run); }
+    return best;
+  },
+  /* The time frame's points: days, or (over more than four months) weeks. */
+  points(all) {
+    const r = +this.P().r, end = dayStart(Date.now());
+    const from = r ? end - (r - 1) * DAYMS : (all.length ? all[0].t : end);
+    let days = all.filter(d => d.t >= from);
+    // the time frame from its start even before you began (empty days), so 1W is always a week
+    if (r) {
+      const have = new Set(days.map(d => d.k)), pad = [];
+      for (let t = from; t <= end; t = dayStart(t + DAYMS * 1.5)) if (!have.has(keyOfDay(t))) pad.push({ t, k: keyOfDay(t), n: 0, ok: 0, graded: 0, L: null });
+      if (pad.length) days = [...pad, ...days].sort((a, b) => a.t - b.t);
+    }
+    // weeks: over more than four months; for how many you got right, over more than six weeks (a day's few puzzles jump about)
+    const span = days.length;
+    if (span <= 120 && !(this.P().m === "acc" && span > 45)) return { unit: "day", pts: days };
+    const weeks = [];
+    for (const d of days) {
+      const w = weeks[weeks.length - 1];
+      if (!w || d.t - w.t >= 7 * DAYMS) weeks.push({ t: d.t, n: d.n, ok: d.ok, graded: d.graded, L: d.L, last: d.t });
+      else { w.n += d.n; w.ok += d.ok; w.graded += d.graded; if (d.L !== null) w.L = d.L; w.last = d.t; }
+    }
+    return { unit: "week", pts: weeks };
+  },
+  fmtDay(t, unit) {
+    const d = new Date(t), o = { month: "short", day: "numeric" };
+    if (new Date(t).getFullYear() !== new Date().getFullYear()) o.year = "numeric";
+    const a = d.toLocaleDateString(undefined, o);
+    return unit === "week" ? `Week of ${a}` : a;
+  },
+  value(p, m) { return m === "learned" ? p.L : m === "done" ? p.n : p.graded ? Math.round(100 * p.ok / p.graded) : null; },
+  render() {
+    if (!$("dlgChart").open) return;
+    const { m, r } = this.P();
+    document.querySelectorAll("#chartMetric button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
+    document.querySelectorAll("#chartRange button").forEach(b => b.classList.toggle("on", +b.dataset.r === +r));
+    const all = this.days(), { unit, pts } = this.points(all);
+    this.cur = { all, unit, pts, m };
+    const any = all.some(d => d.n);
+    // the tiles under the chart: for the time frame, and all-time bests
+    const inR = pts.reduce((a, p) => ({ n: a.n + p.n, ok: a.ok + p.ok, g: a.g + p.graded }), { n: 0, ok: 0, g: 0 });
+    const practised = r ? all.filter(d => d.t >= pts[0].t && d.n).length : all.filter(d => d.n).length;
+    const bestDay = all.reduce((b, d) => (d.n > (b ? b.n : 0) ? d : b), null);
+    const sk = streak();
+    $("chartStats").innerHTML = [
+      [practised, `day${practised === 1 ? "" : "s"} practised`],
+      [`${sk.n}`, `day streak${sk.n && !sk.done ? " (today to go)" : ""}`],
+      [this.streaks(all), "best streak"],
+      [bestDay ? bestDay.n : 0, bestDay ? `best day, ${this.fmtDay(bestDay.t, "day")}` : "best day"],
+    ].map(([v, l]) => `<div><b>${v}</b><span>${escapeHtml(String(l))}</span></div>`).join("");
+    const first = all.find(d => d.L !== null);
+    $("chartNote").textContent = m === "learned" && any && first && pts.length && pts[0].L === null
+      ? `Groups learned are known from ${this.fmtDay(first.t, "day")}.` : m === "acc" ? "Right: solved, or had it, without showing the answer." : "";
+    if (!any) {
+      $("chartPlot").innerHTML = `<div class="cempty">Do a few puzzles and your progress shows here.</div>`;
+      $("chartVal").textContent = ""; $("chartSub").textContent = "";
+      return;
+    }
+    this.draw();
+    this.head(null);
+  },
+  /* The number on top: for the time frame, or (pointing at it) one day or week. */
+  head(i) {
+    const { pts, m, unit } = this.cur, val = $("chartVal"), sub = $("chartSub");
+    const span = pts.length ? `${this.fmtDay(pts[0].t, "day")} – ${this.fmtDay(pts[pts.length - 1].last || pts[pts.length - 1].t, "day")}` : "";
+    if (i !== null && i !== undefined) {
+      const p = pts[i], v = this.value(p, m), when = this.fmtDay(p.t, unit);
+      if (m === "learned") val.innerHTML = v === null ? "–" : `${v.toLocaleString()}<small>learned</small>`;
+      else if (m === "done") val.innerHTML = `${p.n.toLocaleString()}<small>puzzle${p.n === 1 ? "" : "s"}</small>`;
+      else val.innerHTML = v === null ? "–" : `${v}%<small>right (${p.ok} of ${p.graded})</small>`;
+      sub.textContent = when;
+      return;
+    }
+    const range = { 7: "this week", 30: "in the last month", 91: "in the last 3 months", 365: "in the last year", 0: "in all" }[this.P().r];
+    if (m === "learned") {
+      const vs = pts.map(p => p.L).filter(v => v !== null), now = vs[vs.length - 1] || 0, from = vs[0] || 0, d = now - from;
+      val.innerHTML = `${now.toLocaleString()}<small>groups learned</small>`;
+      sub.innerHTML = vs.length > 1 ? `<span class="${d >= 0 ? "up" : "down"}">${d >= 0 ? "+" : "−"}${Math.abs(d).toLocaleString()}</span> ${range}` : "";
+    } else if (m === "done") {
+      const n = pts.reduce((a, p) => a + p.n, 0), days = Math.max(1, Math.round(((pts[pts.length - 1].last || pts[pts.length - 1].t) - pts[0].t) / DAYMS) + 1);
+      val.innerHTML = `${n.toLocaleString()}<small>puzzle${n === 1 ? "" : "s"}</small>`;
+      sub.textContent = `${range[0].toUpperCase() + range.slice(1)} · ${(n / days).toFixed(n / days < 10 ? 1 : 0)} a day`;
+    } else {
+      const ok = pts.reduce((a, p) => a + p.ok, 0), g = pts.reduce((a, p) => a + p.graded, 0);
+      val.innerHTML = g ? `${Math.round(100 * ok / g)}%<small>right</small>` : "–";
+      sub.textContent = g ? `${ok.toLocaleString()} of ${g.toLocaleString()} ${range}` : `None ${range}`;
+    }
+    if (span && sub.textContent) sub.title = span;
+  },
+  draw() {
+    const { pts, m, unit } = this.cur, box = $("chartPlot");
+    const W = Math.max(280, box.clientWidth || 600), H = W < 500 ? 190 : 240;
+    const padL = 8, padR = 40, padT = 10, padB = 24, iw = W - padL - padR, ih = H - padT - padB;
+    const vals = pts.map(p => this.value(p, m));
+    const known = vals.filter(v => v !== null);
+    let lo = 0, hi = Math.max(1, ...known);
+    if (m === "acc") hi = 100;
+    if (m === "learned" && known.length) { const mn = Math.min(...known); lo = Math.max(0, mn - Math.max(2, Math.round((hi - mn) * 0.15))); hi = hi + Math.max(1, Math.round((hi - lo) * 0.08)); }
+    const nice = n => { const p = Math.pow(10, Math.floor(Math.log10(Math.max(1, n)))); return [1, 2, 2.5, 5, 10].map(f => f * p).find(s => s >= n) || n; };
+    const step = nice((hi - lo) / 4) || 1;
+    lo = Math.floor(lo / step) * step; hi = Math.max(lo + step, Math.ceil(hi / step) * step);
+    const n = pts.length, bw = iw / n;
+    const X = i => padL + (i + 0.5) * bw, Y = v => padT + ih - (v - lo) / (hi - lo) * ih;
+    let g = `<g class="grid">`;
+    for (let v = lo; v <= hi + 1e-9; v += step) g += `<line x1="${padL}" x2="${padL + iw}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${W - padR + 6}" y="${Y(v) + 4}">${m === "acc" ? v + "%" : v.toLocaleString()}</text>`;
+    g += `</g>`;
+    // a few dates along the bottom
+    let xa = `<g class="xax">`;
+    const ticks = Math.min(n, W < 500 ? 4 : 6);
+    for (let j = 0; j < ticks; j++) {
+      const i = ticks === 1 ? n - 1 : Math.round(j * (n - 1) / (ticks - 1));
+      xa += `<text x="${X(i)}" y="${H - 6}" text-anchor="${j === 0 ? "start" : j === ticks - 1 ? "end" : "middle"}">${this.fmtDay(pts[i].t, "day")}</text>`;
+    }
+    xa += `</g>`;
+    let marks = "";
+    if (m === "done") {
+      const w = Math.max(1, Math.min(28, bw - (bw > 6 ? 2 : 0.5)));
+      pts.forEach((p, i) => {
+        if (!p.n) return;
+        const y = Y(p.n), h = padT + ih - y, r = Math.min(4, w / 2, h);
+        const x = X(i) - w / 2;
+        marks += `<path d="M${x},${padT + ih} V${y + r} q0,${-r} ${r},${-r} H${x + w - r} q${r},0 ${r},${r} V${padT + ih} Z" fill="var(--accent)"/>`;
+      });
+    } else {
+      // a line through the known points (accuracy: days with puzzles; learned: from when it's known)
+      const segs = []; let cur = [];
+      vals.forEach((v, i) => { if (v === null) { if (cur.length) segs.push(cur); cur = []; } else cur.push([X(i), Y(v)]); });
+      if (cur.length) segs.push(cur);
+      if (m === "acc") { const flat = segs.flat(); segs.length = 0; if (flat.length) segs.push(flat); }   // gaps: days off
+      for (const sg of segs) {
+        const d = sg.map(([x, y], k) => `${k ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join("");
+        if (m === "learned") marks += `<path d="${d}L${sg[sg.length - 1][0]},${padT + ih}L${sg[0][0]},${padT + ih}Z" fill="var(--accent)" opacity=".12"/>`;
+        marks += `<path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+        if (sg.length === 1 || (m === "acc" && n <= 31)) for (const [x, y] of sg) marks += `<circle cx="${x}" cy="${y}" r="${sg.length === 1 ? 4 : 2.5}" fill="var(--accent)"/>`;
+      }
+    }
+    const hover = `<g id="chartHover" style="display:none"><line y1="${padT}" y2="${padT + ih}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 3"/><circle r="5" fill="var(--accent)" stroke="var(--bg)" stroke-width="2"/></g>`;
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Chart">${g}${xa}${marks}${hover}<rect id="chartHit" x="${padL}" y="0" width="${iw}" height="${H}" fill="transparent"/></svg>`;
+    this.geo = { X, Y, padL, bw, n, padT, ih };
+    const hit = $("chartHit"), at = ev => {
+      const r = hit.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * iw;
+      return Math.max(0, Math.min(n - 1, Math.floor(x / bw)));
+    };
+    const show = i => {
+      const hv = $("chartHover"), v = this.value(pts[i], m);
+      hv.style.display = "";
+      hv.querySelector("line").setAttribute("x1", X(i)); hv.querySelector("line").setAttribute("x2", X(i));
+      const c = hv.querySelector("circle");
+      if (v === null) c.style.display = "none"; else { c.style.display = ""; c.setAttribute("cx", X(i)); c.setAttribute("cy", Y(v)); }
+      this.head(i);
+    };
+    const hide = () => { $("chartHover").style.display = "none"; this.head(null); };
+    hit.addEventListener("pointermove", ev => show(at(ev)));
+    hit.addEventListener("pointerdown", ev => show(at(ev)));
+    hit.addEventListener("pointerleave", hide);
+    hit.addEventListener("pointercancel", hide);
+    hit.addEventListener("pointerup", ev => { if (ev.pointerType !== "mouse") setTimeout(hide, 1200); });
+  },
+};
+function openChart() {
+  if (document.querySelector("dialog[open]:not(#dlgChart)") || tour.open) {
+    // from another of the three tabs: close it first; any other window: not now
+    const o = document.querySelector("dialog[open]");
+    if (o && (o.id === "dlgProgress" || o.id === "dlgHistory")) o.close(); else if (o) return;
+    if (tour.open) return;
+  }
+  if (!$("dlgChart").open) $("dlgChart").showModal();
+  chart.render();
+}
+$("btnChartClose").addEventListener("click", () => $("dlgChart").close());
+$("chartMetric").addEventListener("click", ev => { const b = ev.target.closest("button[data-m]"); if (b) chart.setPref("m", b.dataset.m); });
+$("chartRange").addEventListener("click", ev => { const b = ev.target.closest("button[data-r]"); if (b) chart.setPref("r", +b.dataset.r); });
+window.addEventListener("resize", () => { if ($("dlgChart").open) chart.render(); });
 
 /* ------------------------------------------------------------------ history */
 /* Every puzzle you do, newest first, with where its group stood in the spaced repetition before
@@ -2868,6 +3172,12 @@ const hist = {
   add(st, e) {
     st.days = st.days || {};
     st.days[today()] = (st.days[today()] || 0) + 1;      // for the streak
+    // For the Chart: per device and day (so two devices on the same day add up when synced) puzzles done,
+    // done right, and the groups learned after the last one.
+    st.stats = st.stats || {};
+    const sk = statsDevice() + "|" + today(), rec = st.stats[sk] || (st.stats[sk] = { n: 0, ok: 0 });
+    rec.n++; if (e.ok) rec.ok++;
+    rec.L = learnedCount(); rec.t = e.t;
     st.history = st.history || {};
     const id = e.t.toString(36) + Math.random().toString(36).slice(2, 6);
     st.history[id] = e;
@@ -3750,6 +4060,7 @@ const sync = {
     for (const [k, v] of Object.entries(st.history || {})) put("h:" + k, v);       // history entries
     for (const [k, v] of Object.entries(st.puzzles || {})) put("p:" + k, v);       // whole puzzles done
     for (const [k, v] of Object.entries(st.days || {})) put("y:" + k, v);          // puzzles done by day (streak)
+    for (const [k, v] of Object.entries(st.stats || {})) put("z:" + k, v);         // the Chart's numbers, by device and day
     put("o", st.settings);
     const d = st.daily || {};
     put("d:" + this.conf.device, { date: d.date, newDone: d.newDone || 0, newPuzzles: d.newPuzzles || 0, reviews: d.reviews || 0 });
@@ -3763,6 +4074,7 @@ const sync = {
             : type === "h" ? (st.history || {})[key]
             : type === "p" ? (st.puzzles || {})[key]
             : type === "y" ? (st.days || {})[key]
+            : type === "z" ? (st.stats || {})[key]
             : type === "d" ? (key === this.conf.device ? { date: st.daily.date, newDone: st.daily.newDone || 0, newPuzzles: st.daily.newPuzzles || 0, reviews: st.daily.reviews || 0 } : undefined)
             : undefined;
     return v === undefined ? null : v;
@@ -3779,6 +4091,7 @@ const sync = {
     else if (type === "h") { st.history = st.history || {}; setOrDel(st.history, c); }
     else if (type === "p") { st.puzzles = st.puzzles || {}; setOrDel(st.puzzles, c); }
     else if (type === "y") { st.days = st.days || {}; setOrDel(st.days, c); }
+    else if (type === "z") { st.stats = st.stats || {}; setOrDel(st.stats, c); }
     else if (type === "o" && c) st.settings = normalizeSettings({ settings: c }).settings;
   },
   /* Called before each save: whatever changed since the last save gets stamped and queued. */
@@ -3819,7 +4132,7 @@ const sync = {
       if (t < mine || (t === mine && dev <= this.conf.device)) continue;
       // Whole puzzles done and days practised are never removed: an empty one comes from an older version of
       // the page (on another device) that doesn't know these records, so it would wipe them. Ignore it.
-      if (v === null && (k.startsWith("p:") || k.startsWith("y:"))) continue;
+      if (v === null && (k.startsWith("p:") || k.startsWith("y:") || k.startsWith("z:"))) continue;
       this.apply(st, k, v);
       S.stamps[k] = t;
       delete S.dirty[k];

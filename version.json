@@ -1,14 +1,14 @@
 {
  "app": {
-  "commit": "b79e09b",
-  "subject": "fixed streak syncing across browsers",
-  "at": 1796268718,
+  "commit": "2832a89",
+  "subject": "added graph view",
+  "at": 1796269653,
   "changed": false
  },
  "scripts": {
-  "commit": "b79e09b",
-  "subject": "fixed streak syncing across browsers",
-  "at": 1796268718
+  "commit": "2832a89",
+  "subject": "added graph view",
+  "at": 1796269653
  },
- "published": 1796270680
+ "published": 1796272532
 }
