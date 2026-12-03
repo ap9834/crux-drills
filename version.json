@@ -1,14 +1,14 @@
 {
  "app": {
-  "commit": "2832a89",
-  "subject": "added graph view",
-  "at": 1796269653,
+  "commit": "dcb290b",
+  "subject": "improved graph window and hid cruxes",
+  "at": 1796273193,
   "changed": false
  },
  "scripts": {
-  "commit": "2832a89",
-  "subject": "added graph view",
-  "at": 1796269653
+  "commit": "dcb290b",
+  "subject": "improved graph window and hid cruxes",
+  "at": 1796273193
  },
- "published": 1796274407
+ "published": 1796276262
 }

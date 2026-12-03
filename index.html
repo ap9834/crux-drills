@@ -17,7 +17,7 @@ html.firstrun, html.firstrun body { background: #000; }
 html.firstrun body > :not(#dlgLevel) { visibility: hidden; }
 </style>
 <title>Crux Drills</title>
-<script>window.CRUX_VERSION = {"commit": "2832a89", "subject": "added graph view", "at": 1796269653, "changed": false};</script>
+<script>window.CRUX_VERSION = {"commit": "dcb290b", "subject": "improved graph window and hid cruxes", "at": 1796273193, "changed": false};</script>
 <script>window.CRUX_DECK_URL = "deck/index.json";</script>
 <script>window.CRUX_ENGINE = "engine/stockfish-19-lite-single.js";</script>
 <script>window.CRUX_FLAGS = "https://script.google.com/macros/s/AKfycby69_MJSwBs9jFqUpzoIxy5xLRyON5SGxIhfqYJm7Z7YmuBjNGBbb_KfWcZSLtvZ2e-bg/exec";</script>
@@ -294,6 +294,13 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
 @media (max-width: 640px) { .htime2 { display: inline; } }
 .hsrs .arrow { color: var(--muted); }
 .hrow .btn { padding: 5px 10px; font-size: 13px; }
+#dlgChart { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: hidden; }
+#dlgChart[open] { display: flex; flex-direction: column; }
+#dlgChart .dlghead { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 16px 0 22px; }
+#dlgChart .xbtn { padding: 6px; }
+#dlgChart .dlg { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-top: 12px; display: flex; flex-direction: column; }
+#dlgChart .dlg > * { flex-shrink: 0; }
+#dlgChart .cplot { flex: 1 1 0; min-height: 180px; }
 #dlgProgress { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: hidden; }
 #dlgProgress[open] { display: flex; flex-direction: column; }
 #dlgProgress .dlghead { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 16px 0 22px; }
@@ -389,7 +396,9 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
   .top .btn.ib { padding: 7px; }
   .top .lbl { display: none; }
   .notice { margin: 8px 8px 0; font-size: 13px; padding: 6px 10px; }
-  #dlgProgress, #dlgHistory { width: calc(100vw - 16px); max-width: none; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+  #dlgProgress, #dlgHistory, #dlgChart { width: calc(100vw - 16px); max-width: none; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+  #dlgChart .dlghead { padding: 12px 10px 0 14px; }
+  #dlgChart .dlg { padding: 10px 14px 14px; gap: 10px; }
   #dlgHistory .dlghead { padding: 12px 10px 0 14px; }
   #dlgHistory .dlghead h2 { font-size: 21px; }
   #dlgHistory .dlg { padding: 8px 14px 14px; }
@@ -525,7 +534,7 @@ details.more > summary:hover { color: var(--ink); }
   .seg button { padding: 7px 8px; }
   .cval { font-size: 26px; }
 }
-#dlgProgress, #dlgHistory { height: min(760px, calc(100vh - 16px)); height: min(760px, calc(100dvh - 16px)); }
+#dlgProgress, #dlgHistory, #dlgChart { height: min(760px, calc(100vh - 16px)); height: min(760px, calc(100dvh - 16px)); }
 
 @media (max-width: 899px) {
   /* phones: header, board, then the panel in what's left; the board gives way on short screens */
@@ -2063,6 +2072,8 @@ function updateCounts() {
   document.querySelector(".counts .learned i").textContent = "learned";
   document.querySelector(".counts .learned").title = "Crux groups you've learned";
   document.querySelector(".counts .new i").textContent = whole ? "puzzles" : "new";
+  // In the drill with no daily limit on new groups (the default), "new left today" says nothing: hidden.
+  document.querySelector(".counts .new").hidden = !whole && !!app.state.settings.newUnlimited;
   document.querySelector(".counts .new").title = whole ? "Puzzles ready that you haven't done: all their crux groups learned" : "New groups you can still start today";
   document.querySelector(".counts .due").title = "Groups to review now";
   renderModeSwitch();
@@ -3074,7 +3085,8 @@ const chart = {
   },
   draw() {
     const { pts, m, unit } = this.cur, box = $("chartPlot");
-    const W = Math.max(280, box.clientWidth || 600), H = W < 500 ? 190 : 240;
+    box.innerHTML = "";                                 // its size is the room left in the window
+    const W = Math.max(280, box.clientWidth || 600), H = Math.max(180, Math.min(W < 500 ? 360 : 460, box.clientHeight || 240));
     const padL = 8, padR = 40, padT = 10, padB = 24, iw = W - padL - padR, ih = H - padT - padB;
     const vals = pts.map(p => this.value(p, m));
     const known = vals.filter(v => v !== null);
