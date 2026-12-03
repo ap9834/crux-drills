@@ -17,7 +17,7 @@ html.firstrun, html.firstrun body { background: #000; }
 html.firstrun body > :not(#dlgLevel) { visibility: hidden; }
 </style>
 <title>Crux Drills</title>
-<script>window.CRUX_VERSION = {"commit": "95487cf", "subject": "made first time epxerince better and made notifs better", "at": 1796263892, "changed": false};</script>
+<script>window.CRUX_VERSION = {"commit": "b79e09b", "subject": "fixed streak syncing across browsers", "at": 1796268718, "changed": false};</script>
 <script>window.CRUX_DECK_URL = "deck/index.json";</script>
 <script>window.CRUX_ENGINE = "engine/stockfish-19-lite-single.js";</script>
 <script>window.CRUX_FLAGS = "https://script.google.com/macros/s/AKfycby69_MJSwBs9jFqUpzoIxy5xLRyON5SGxIhfqYJm7Z7YmuBjNGBbb_KfWcZSLtvZ2e-bg/exec";</script>
@@ -2636,10 +2636,14 @@ function renderAtoms(cur, pop = new Set(), shake = new Set()) {
   el.hidden = false;
   el.querySelectorAll(".atom[data-g]").forEach(b => b.addEventListener("click", () => openProgress(app.deck.groups[+b.dataset.g])));
 }
-/* Days in a row with at least one puzzle (st.days: puzzles done, by day). */
+/* Days in a row with at least one puzzle: st.days (puzzles done, by day; synced), and the days of the
+   history's entries (also synced, from every device: so a day done elsewhere counts even before its
+   day record has arrived, or if that device's page is older and doesn't send one). */
 function dayKey(d) { return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
 function streak() {
-  const days = (app.state && app.state.days) || {}, d = new Date(), done = !!days[dayKey(d)];
+  const st = app.state || {}, days = { ...(st.days || {}) };
+  for (const e of Object.values(st.history || {})) if (e && e.t) days[dayKey(new Date(e.t))] = days[dayKey(new Date(e.t))] || 1;
+  const d = new Date(), done = !!days[dayKey(d)];
   if (!done) d.setDate(d.getDate() - 1);
   let n = 0;
   while (days[dayKey(d)]) { n++; d.setDate(d.getDate() - 1); }
@@ -2801,10 +2805,33 @@ $("btnMoreNew").addEventListener("click", () => {
   nextPuzzle();
 });
 $("btnExtra").addEventListener("click", () => { if (wholeMode()) return setPractice("cruxes"); app.ahead = true; nextPuzzle(); });
+/* Typing into a box: no shortcuts. (Checkboxes, switches and buttons aren't typing.) */
+function typingIn(el) {
+  if (!el || !el.closest) return false;
+  if (el.closest("textarea, select, [contenteditable='true']")) return true;
+  return el.matches("input") && !/^(checkbox|radio|button|range|submit|reset|color|file)$/.test(el.type);
+}
+/* "?" opens Help (or closes it). On its own and first (window, capture), so nothing else gets it first: it works
+   wherever the focus is, but in a box you type in or in another open window; with ? typed with Shift or with AltGr;
+   and Firefox's quick find (which "/" and "'" open) doesn't open instead. */
+function isHelpKey(ev) { return ev.key === "?" || ((ev.key === "/" || ev.code === "Slash") && ev.shiftKey); }
+window.addEventListener("keydown", ev => {
+  if (!isHelpKey(ev) || ev.metaKey || (ev.ctrlKey && !ev.getModifierState("AltGraph")) || typingIn(ev.target)) return;
+  const other = [...document.querySelectorAll("dialog[open]")].some(d => d.id !== "dlgHelp");
+  if (other) return;
+  ev.preventDefault(); ev.stopImmediatePropagation();
+  if ($("dlgHelp").open) { $("dlgHelp").close(); return; }
+  if (tour.open) tour.close();
+  openHelp();
+}, true);
+window.addEventListener("keypress", ev => { if (isHelpKey(ev) && !typingIn(ev.target)) ev.preventDefault(); }, true);
+
 document.addEventListener("keydown", ev => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
   if (ev.target.id === "optEngine") { if (ev.key === " " || ev.key === "Enter") return; }   // the switch: shortcuts still work
-  else if (ev.target.closest("input, select, textarea, dialog")) return;
+  // in a box you type in, or in an open window: not for the board. (Not "in any dialog": focus can stay on
+  // a button of a window that has closed, in some browsers, and that turned every shortcut off.)
+  else if (typingIn(ev.target) || ev.target.closest("dialog[open]")) return;
   const k = ev.key, lower = k.toLowerCase(), cur = app.cur;
   if (k === "Enter" || k === " ") {
     if (cur && !cur.finished && cards()) { ev.preventDefault(); showAnswer(); }
@@ -2821,7 +2848,6 @@ document.addEventListener("keydown", ev => {
   else if (lower === "n") judge(false);
   else if (lower === "p") openProgress();
   else if (lower === "h") openHistory();
-  else if (k === "?" || (k === "/" && ev.shiftKey)) { ev.preventDefault(); ev.stopPropagation(); openHelp(); }
   else if (lower === "m" && !$("modeSwitch").hidden) setPractice(wholeMode() ? "cruxes" : "puzzles");
   else if (lower === "g" && !$("focusRow").hidden) secondaryNext();
   else if (lower === "e" && !$("engineBox").hidden) setEngine(!engine.on);
@@ -3124,7 +3150,7 @@ dlgS.addEventListener("close", () => {
   if (!app.cur) nextPuzzle();
   // A puzzle outside the new range that isn't finished gives way to one inside it.
   else if (practiceChanged) nextPuzzle();
-  else if (ratingChanged && !app.cur.finished && !(app.cur.whole ? sched.pzInRange(app.cur.c.id) : inRatingRange(app.cur.c.id, r.lo, r.hi, main))) nextPuzzle();
+  else if (ratingChanged && !app.cur.finished && !(app.cur.whole ? sched.pzInRange(app.cur.c.id) : inRatingRange(app.cur.c.id, r.lo, r.hi))) nextPuzzle();
   else if (modeChanged && !app.cur.finished && !app.cur.whole) startPuzzle(app.cur.group, app.cur.c);
   else if (modeChanged) nextPuzzle();
 });
@@ -3906,7 +3932,17 @@ const sync = {
     if (!this.available() || !this.conf || !cleanCode(this.conf.code)) { this.conf = null; return; }
     try { this.keys = await this.derive(this.conf.code); } catch (e) { this.conf = null; return; }
     if (!app.state.sync) this.seed(app.state);
-    else this.base = this.snapshot(app.state);
+    else {
+      this.base = this.snapshot(app.state);
+      // Records this device has that never went up: made here by an update of the page after sync was set up
+      // (the streak's days, worked out from this device's history; whole puzzles done), and not changed since,
+      // so nothing ever queued them. They go now, stamped as the oldest: they fill in what the other devices
+      // lack, and never replace what they have.
+      const S = app.state.sync;
+      let n = 0;
+      for (const k of this.base.keys()) if (!k.startsWith("d:") && !(k in S.stamps)) { S.stamps[k] = 1; S.dirty[k] = 1; n++; }
+      if (n) lsSet(PAGE_KEY + "state", app.state);
+    }
   },
   async begin(code, joining) {
     const keys = await this.derive(code);

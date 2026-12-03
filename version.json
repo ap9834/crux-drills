@@ -1,14 +1,14 @@
 {
  "app": {
-  "commit": "95487cf",
-  "subject": "made first time epxerince better and made notifs better",
-  "at": 1796263892,
+  "commit": "b79e09b",
+  "subject": "fixed streak syncing across browsers",
+  "at": 1796268718,
   "changed": false
  },
  "scripts": {
-  "commit": "95487cf",
-  "subject": "made first time epxerince better and made notifs better",
-  "at": 1796263892
+  "commit": "b79e09b",
+  "subject": "fixed streak syncing across browsers",
+  "at": 1796268718
  },
- "published": 1796268830
+ "published": 1796270680
 }
