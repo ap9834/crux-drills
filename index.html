@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Crux Drills</title>
-<script>window.CRUX_VERSION = {"commit": "87668cc", "subject": "added flaggin functionality", "at": 1796250771, "changed": false};</script>
+<script>window.CRUX_VERSION = {"commit": "2e6c3bd", "subject": "made setup less jarring through black screen", "at": 1796259461, "changed": false};</script>
 <script>window.CRUX_DECK_URL = "deck/index.json";</script>
 <script>window.CRUX_ENGINE = "engine/stockfish-19-lite-single.js";</script>
 <script>window.CRUX_FLAGS = "https://script.google.com/macros/s/AKfycby69_MJSwBs9jFqUpzoIxy5xLRyON5SGxIhfqYJm7Z7YmuBjNGBbb_KfWcZSLtvZ2e-bg/exec";</script>
@@ -453,6 +453,17 @@ details.more > summary:hover { color: var(--ink); }
 .lvl span { color: var(--muted); font-size: 13px; }
 .lvl:hover, .lvl.on { border-color: var(--accent); }
 .lvl.on { background: rgba(59,140,255,.12); }
+/* The first time (a new user): on black, so nothing moves behind it, and spelled out */
+#dlgLevel.first::backdrop { background: #000; }
+#dlgLevel.first .dlg { gap: 18px; padding: 26px 24px 22px; }
+#dlgLevel.first h2 { font-size: 30px; }
+#dlgLevel.first .lvlhint { font-size: 15px; line-height: 1.45; color: var(--ink); opacity: .8; margin: -6px 0 0; }
+#dlgLevel.first .lvl { padding: 16px 14px; }
+#dlgLevel.first .lvl span { font-size: 14px; }
+#dlgLevel.first #btnLevelSkip { background: none; border-color: transparent; color: var(--muted); padding-left: 0; text-decoration: underline; text-underline-offset: 3px; }
+.lvlkicker { margin: 0 0 -10px; color: var(--accent); font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.dlg .row.lvlfoot { justify-content: flex-start; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+#dlgLevel.first .lvlfoot { flex-direction: column; align-items: flex-start; }
 .dlg .row.exact { justify-content: flex-start; align-items: center; }
 .dlg .row.exact label { color: var(--muted); font-size: 14px; }
 .dlg .row.exact input { width: 90px; background: #000; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; color: var(--ink); font: inherit; }
@@ -526,6 +537,9 @@ details.more > summary:hover { color: var(--ink); }
 .mini i.lm { background: rgba(255, 214, 0, .38); }
 .hbtns { display: flex; gap: 8px; flex-wrap: wrap; }
 .hbtns .btn { padding: 6px 14px; font-size: 14px; }
+.hdrill { margin-left: 6px; padding: 1px 10px; font: inherit; font-size: 12px; line-height: 18px; color: var(--accent);
+          background: none; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; vertical-align: 1px; }
+.hdrill:hover, .hdrill:focus-visible { border-color: var(--accent); }
 @media (max-width: 640px) {
   .hcard { padding: 9px 10px; }
   .hbody { gap: 10px; }
@@ -640,7 +654,6 @@ details.more > summary:hover { color: var(--ink); }
       <div class="dticks"><span style="--f:0">400</span><span style="--f:.2759">1200</span><span style="--f:.5517">2000</span><span style="--f:.8276">2800</span><span style="--f:1">3300+</span></div></div>
     <div class="opt" id="rowMode"><label for="optMode">How you drill<small>Flashcards: solve it in your head, then say if you had it.</small></label>
       <select id="optMode"><option value="play">Play the moves</option><option value="cards">Flashcards</option></select></div>
-    <div class="opt" id="rowMainLine"><label for="optMainLine">Main line only<small>Only puzzles on the lichess puzzle's own line, not side lines where the opponent defends differently.</small></label><input class="switch" type="checkbox" id="optMainLine"></div>
     <div class="opt"><label for="optLearnN">Solves to learn a missed group</label><input type="number" id="optLearnN" min="1" max="6" step="1"></div>
     <div class="opt"><label for="optSpacing">Time between reviews<small>Applies to every group from its next review.</small></label>
       <select id="optSpacing"><option value="60">Shorter</option><option value="100">Normal</option><option value="160">Longer</option></select></div>
@@ -649,7 +662,6 @@ details.more > summary:hover { color: var(--ink); }
     <div class="opt"><label>Your progress<small>Back up, move or start over.</small></label>
       <span class="row nowrap"><button class="btn" type="button" id="btnExport">Export</button><button class="btn" type="button" id="btnImport">Import</button><button class="btn danger" type="button" id="btnResetAll">Reset</button></span></div>
         <div class="opt"><label>What's new</label><button class="btn" type="button" id="btnWhatsNew">Show</button></div>
-    <p class="hint" id="siteVersion" hidden></p>
     </details>
     <div class="opt" id="rowPractice" hidden><label for="optPractice">Practise<small>Drill cruxes one move at a time, or puzzles whose groups you've all learned. Also the switch above the board (M).</small></label>
       <select id="optPractice"><option value="cruxes">Drill cruxes</option><option value="puzzles">Puzzles</option></select></div>
@@ -660,16 +672,17 @@ details.more > summary:hover { color: var(--ink); }
 
 <dialog id="dlgLevel">
   <form class="dlg" method="dialog">
-    <h2>Your level</h2>
-    <p class="hint">Roughly your rating on lichess or chess.com. You'll drill cruxes a little above it, where you learn the most.</p>
+    <p class="lvlkicker" id="levelKicker" hidden>Welcome to Crux Drills</p>
+    <h2 id="levelTitle">Your level</h2>
+    <p class="hint lvlhint">Roughly your rating on lichess or chess.com. You'll drill positions a little above it, where you learn the most.</p>
     <div class="levels">
       <button type="button" class="lvl" data-r="1000"><b>Beginner</b><span>under 1200</span></button>
       <button type="button" class="lvl" data-r="1400"><b>Intermediate</b><span>1200–1600</span></button>
       <button type="button" class="lvl" data-r="1800"><b>Advanced</b><span>1600–2000</span></button>
       <button type="button" class="lvl" data-r="2200"><b>Expert</b><span>2000 and up</span></button>
     </div>
-    <div class="row exact"><label for="optMyRating">Or your rating</label><input type="number" id="optMyRating" min="400" max="3000" step="50" placeholder="1550"><button class="btn" type="button" id="btnMyRating">Use it</button></div>
-    <div class="row"><button class="btn" type="button" id="btnLevelSkip">Skip: all ratings</button></div>
+    <div class="row exact"><label for="optMyRating" id="lblMyRating">Or your rating</label><input type="number" id="optMyRating" min="400" max="3000" step="50" placeholder="1550"><button class="btn" type="button" id="btnMyRating">Use it</button></div>
+    <div class="row lvlfoot"><button class="btn" type="button" id="btnLevelSkip">Skip: all ratings</button><span class="hint" id="levelLater" hidden>Skipping gives you puzzles of every rating. You can change it any time in Settings.</span></div>
   </form>
 </dialog>
 
@@ -1135,7 +1148,7 @@ const DEFAULT_SRS = {
 };
 /* Settings you can change: how you solve, auto-next, and four schedule knobs. The rest of DEFAULT_SRS is fixed. */
 const HISTORY_SIZES = [25, 50, 100, 250, 500, 1000];
-const DEFAULT_SETTINGS = { v: 7, historyMax: 100, practice: "cruxes", mode: "play", auto: true, engine: false, newPerDay: 100, newUnlimited: true, rating: { lo: 600, hi: 3000 }, mainLine: false, srs: { ...DEFAULT_SRS } };
+const DEFAULT_SETTINGS = { v: 7, historyMax: 100, practice: "cruxes", mode: "play", auto: true, engine: false, newPerDay: 100, newUnlimited: true, rating: { lo: 600, hi: 3000 }, srs: { ...DEFAULT_SRS } };
 function normalizeSettings(st) {
   const old = st.settings || {}, srs = old.srs || {};
   const pick = (k, d) => (typeof srs[k] === "number" && isFinite(srs[k]) ? srs[k] : d);
@@ -1166,7 +1179,7 @@ function normalizeSettings(st) {
     rating: old.rating && (old.v || 0) >= 3
       ? { lo: Math.max(0, Math.round(+old.rating.lo || 0)), hi: Math.max(0, Math.round(+old.rating.hi || 0)) }
       : { ...DEFAULT_SETTINGS.rating },
-    mainLine: !!old.mainLine,   // only cruxes on their puzzle's main line
+    // (mainLine, "Main line only", is gone: cruxes are only on the puzzle's main line now)
     // v7: 10 reviews a day by default; the old default (0, no limit) moves to it once
     srs: { ...DEFAULT_SRS, reviewsPerDay: (old.v || 0) < 7 && !srs.reviewsPerDay ? DEFAULT_SRS.reviewsPerDay : pick("reviewsPerDay", 0),
            learnN, mod: pick("mod", 100) }
@@ -1924,7 +1937,7 @@ function ratingText(id) {
    part if it has a puzzle that fits, and only those puzzles of it are given. Everything's on the
    device, so it works offline too. */
 function ratingRange() { const r = (app.state && app.state.settings.rating) || {}; return { lo: r.lo || 0, hi: r.hi || 0 }; }
-function mainLineOnly() { return !!(app.state && app.state.settings.mainLine) && !wholeMode(); }
+function mainLineOnly() { return false; }   // (the "Main line only" setting is gone: cruxes are all on the main line now)
 /* Whole lichess puzzles (the default), when the deck has them; else single cruxes. */
 function wholeMode() { return !!(app.state && app.state.settings.practice === "puzzles" && app.pz && app.pz.size); }
 function inRatingRange(id, lo, hi, main = mainLineOnly()) {
@@ -2036,19 +2049,27 @@ function setLevel(r) {
   set.rating = levelRange(r);
   app.version++;
   store.save(app.state);
+  if (app.booting) return;                            // asked before the first puzzle: it starts after
   updateCounts();
   // the crux on the board is outside the new range: on to one inside it
   if (app.cur && !app.cur.finished && !(app.cur.whole ? sched.pzInRange(app.cur.c.id) : inRatingRange(app.cur.c.id, set.rating.lo, set.rating.hi))) nextPuzzle();
   else if (!app.cur) nextPuzzle();
 }
 let levelDone = null;
-function openLevel() {
+function openLevel(first = false) {
   return new Promise(resolve => {
     levelDone = resolve;
+    // the first time: a welcome on black, before any puzzle is shown; later (Settings): over the board
+    $("dlgLevel").classList.toggle("first", first);
+    $("levelKicker").hidden = $("levelLater").hidden = !first;
+    $("levelTitle").textContent = first ? "What's your rating?" : "Your level";
+    $("lblMyRating").textContent = first ? "Or type it" : "Or your rating";
+    $("btnLevelSkip").textContent = first ? "Not sure? Skip" : "Skip: all ratings";
     const lv = app.state.settings.level;
     $("optMyRating").value = lv ? lv.r : "";
     document.querySelectorAll("#dlgLevel .lvl").forEach(b => b.classList.toggle("on", !!lv && levelName(+b.dataset.r) === levelName(lv.r)));
     if (!$("dlgLevel").open) $("dlgLevel").showModal();
+    if (first && document.activeElement) document.activeElement.blur();   // no level looks picked already
   });
 }
 document.querySelectorAll("#dlgLevel .lvl").forEach(b => b.addEventListener("click", () => { setLevel(+b.dataset.r); $("dlgLevel").close(); }));
@@ -2061,7 +2082,8 @@ $("optMyRating").addEventListener("keydown", ev => { if (ev.key === "Enter") { e
 $("btnLevelSkip").addEventListener("click", () => {
   const set = app.state.settings;
   set.levelAsked = true; set.level = null; set.rating = { lo: 0, hi: 0 };
-  app.version++; store.save(app.state); updateCounts();
+  app.version++; store.save(app.state);
+  if (!app.booting) updateCounts();
   $("dlgLevel").close();
 });
 $("dlgLevel").addEventListener("close", () => {
@@ -2069,13 +2091,16 @@ $("dlgLevel").addEventListener("close", () => {
   const f = levelDone; levelDone = null; if (f) f();
 });
 /* New here, or still on the rating range everyone started with: asked once, before the tour. */
-function maybeAskLevel() {
+function needsLevel() {
   const set = app.state.settings, r = set.rating || {};
-  if (set.levelAsked || set.level) return Promise.resolve();
+  if (set.levelAsked || set.level) return false;
   const untouched = (!r.lo && !r.hi) || (r.lo === 600 && r.hi === 3000);
-  if (!untouched) { set.levelAsked = true; store.save(app.state); return Promise.resolve(); }
-  if (document.querySelector("dialog[open]")) return Promise.resolve();
-  return openLevel();
+  if (!untouched) { set.levelAsked = true; store.save(app.state); return false; }
+  return true;
+}
+function maybeAskLevel(first = false) {
+  if (!needsLevel() || document.querySelector("dialog[open]")) return Promise.resolve();
+  return openLevel(first);
 }
 /* ---- Help: the tour, how it works, the keys */
 function openHelp() { if (!document.querySelector("dialog[open]") && !tour.open) $("dlgHelp").showModal(); }
@@ -2870,7 +2895,8 @@ function renderHistory() {
     if (e.p) {                                     // a whole puzzle: each of its groups, before and after
       const pr = app.pz.get(e.id), gs = (e.gs || []).map(x => {
         const g = app.groupBySig.get(x.g);
-        return `<div class="hsrs">${g ? `Group ${g.num + 1}` : "A group no longer in the set"}: ${escapeHtml(hist.before(x.b, true))} <span class="arrow">→</span> ${escapeHtml(hist.after(x.a, true))}</div>`;
+        return `<div class="hsrs">${g ? `Group ${g.num + 1}` : "A group no longer in the set"}: ${escapeHtml(hist.before(x.b, true))} <span class="arrow">→</span> ${escapeHtml(hist.after(x.a, true))}`
+          + (g ? ` <button type="button" class="hdrill" data-d="${escapeHtml(g.sig)}" title="Drill group ${g.num + 1}'s cruxes, one after another">Drill</button>` : "") + `</div>`;
       }).join("");
       html += `<div class="hcard ${e.ok ? "ok" : "bad"}"><div class="htop">`
         + `<span class="hres ${e.ok ? "ok" : "bad"}">${e.ok ? "✓" : "✗"} ${escapeHtml(hist.result(e))}${!e.ok && e.at >= 0 ? ` (your move ${e.at / 2 + 1})` : ""}</span>`
@@ -2889,7 +2915,8 @@ function renderHistory() {
       + `<div class="hbody"><button type="button" class="hthumb" data-v="${i}" title="Look at it again (not counted)">${historyPosition(e)}</button>`
       + `<div class="hside"><div class="hsrs">${escapeHtml(hist.before(e.b))} <span class="arrow">→</span> ${escapeHtml(hist.after(e.a))}</div>`
       + (g ? `<span class="hbtns"><button class="btn" type="button" data-v="${i}" title="Look at it again: not counted">View</button>`
-             + `<button class="btn" type="button" data-i="${i}" title="Practise it again: counts">Again</button></span>` : "")
+             + `<button class="btn" type="button" data-i="${i}" title="Practise it again: counts">Again</button>`
+             + `<button class="btn" type="button" data-d="${escapeHtml(g.sig)}" title="Drill this group's cruxes, one after another">Drill group</button></span>` : "")
       + `</div></div></div>`;
   });
   $("histList").innerHTML = html;
@@ -2899,6 +2926,13 @@ function renderHistory() {
     endFocus();
     if (e.p) startWhenLoaded(null, e.id, true);
     else if (g) startWhenLoaded(g, e.id);
+  }));
+  $("histList").querySelectorAll("[data-d]").forEach(b => b.addEventListener("click", () => {
+    const g = app.groupBySig.get(b.dataset.d);
+    if (!g) return;
+    $("dlgHistory").close();
+    if ($("dlgProgress").open) $("dlgProgress").close();
+    startFocus(g, true);                           // a group drill: its cruxes, one after another
   }));
   $("histList").querySelectorAll("[data-v]").forEach(b => b.addEventListener("click", () => {
     const e = all[+b.dataset.v], g = app.deck.groups.find(x => x.sig === e.g);
@@ -2922,13 +2956,9 @@ function closestSpacing(mod) { return ["60", "100", "160"].reduce((a, b) => (Mat
 function openSettings() {
   if (dlgS.open || $("dlgProgress").open) return;
   const s = app.state.settings;
-  $("optMode").value = s.mode; $("optAuto").checked = s.auto; $("optMainLine").checked = !!s.mainLine;
+  $("optMode").value = s.mode; $("optAuto").checked = s.auto;
   $("optNew").value = s.newPerDay; $("optNewAll").checked = !!s.newUnlimited; $("optNew").disabled = !!s.newUnlimited; $("optRevMax").value = s.srs.reviewsPerDay; $("optLearnN").value = s.srs.learnN;
   $("optSpacing").value = closestSpacing(s.srs.mod);
-  const v = window.CRUX_VERSION;                    // the app's git commit (publish_site.py puts it in)
-  $("siteVersion").hidden = !v;
-  if (v) $("siteVersion").textContent = `App version ${v.commit}: ${v.subject} (${new Date(v.at * 1000).toLocaleDateString()})`
-    + (v.changed ? ", with changes not committed yet" : "");
   $("optPractice").value = s.practice;
   practiceShown();
   fillRating(s.rating);
@@ -2943,7 +2973,7 @@ function practiceShown() {
   $("rowPractice").hidden = true;                    // (the Drill / Puzzles switch is above the board)
   $("rowNew").hidden = $("optNewAll").checked;
   $("levelText").textContent = levelText(app.state.settings);
-  $("rowMode").hidden = $("rowMainLine").hidden = !cruxes;
+  $("rowMode").hidden = !cruxes;
   $("rowAuto").hidden = cruxes && $("optMode").value === "cards";
   $("lblNew").textContent = "New groups per day";
 }
@@ -2978,7 +3008,7 @@ function ratingShown(ev) {
   const pos = v => (v - R_MIN) / (R_MAX - R_MIN) * 100;
   const f = $("ratingFill"); f.style.left = pos(+a.value) + "%"; f.style.width = (pos(+b.value) - pos(+a.value)) + "%";
   const { lo, hi } = ratingChosen(), whole = app.pz.size && $("optPractice").value !== "cruxes";
-  const main = $("optMainLine").checked && !whole, all = whole ? app.pz.size : app.deck.groups.length;
+  const main = false, all = whole ? app.pz.size : app.deck.groups.length;
   const n = whole ? [...app.pz.values()].filter(x => (!lo || x >= lo) && (!hi || x <= hi)).length : groupsInRange(lo, hi, main);
   const unit = whole ? "puzzles" : "groups";
   $("ratingVal").textContent = ratingLabel(lo, hi);
@@ -2988,7 +3018,6 @@ function ratingShown(ev) {
     : `${n.toLocaleString()} of ${all.toLocaleString()} ${unit}`;   // short: no jump in the layout while dragging
 }
 $("optRatingLo").addEventListener("input", ratingShown);
-$("optMainLine").addEventListener("change", ratingShown);
 $("optRatingHi").addEventListener("input", ratingShown);
 /* Dragging (mouse, finger or pen): the handle nearest to where you press follows you. The two inputs
    underneath are what the keyboard and screen readers use. */
@@ -3057,9 +3086,9 @@ dlgS.addEventListener("close", () => {
   if ($("optSpacing").value !== closestSpacing(s.srs.mod)) s.srs.mod = +$("optSpacing").value;
   s.historyMax = +$("optHistMax").value || s.historyMax;
   hist.trim(app.state);
-  const r = ratingChosen(), main = $("optMainLine").checked;
-  const ratingChanged = r.lo !== s.rating.lo || r.hi !== s.rating.hi || main !== !!s.mainLine;
-  s.rating = r; s.mainLine = main;
+  const r = ratingChosen();
+  const ratingChanged = r.lo !== s.rating.lo || r.hi !== s.rating.hi;
+  s.rating = r;
   if (JSON.stringify(s) === before) return;
   store.save(app.state);
   updateCounts();
@@ -4244,6 +4273,9 @@ async function start() {
   // The first sync first (a few seconds at most): updates seen on another device then count here too.
   const firstSync = sync.on() ? Promise.race([sync.run().catch(() => {}), new Promise(r => setTimeout(r, 5000))]) : null;
   engine.on = !!app.state.settings.engine;
+  // New here: the level first, on black, so the first puzzle starts (opening move and all) once it's chosen.
+  // (With sync on, it may come from another device: asked later, if still needed.)
+  if (!sync.on() && needsLevel()) { app.booting = true; await maybeAskLevel(true); app.booting = false; }
   resumeOrNext();
   if (deckLoad.fetchChunk) deckLoad.pump();          // the rest of the puzzles, after the first one's
   setTimeout(async () => { if (firstSync) await firstSync; await maybeAskLevel(); tour.auto(); }, 1100);   // after the opening move has played

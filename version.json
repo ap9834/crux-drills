@@ -1,14 +1,14 @@
 {
  "app": {
-  "commit": "87668cc",
-  "subject": "added flaggin functionality",
-  "at": 1796250771,
+  "commit": "2e6c3bd",
+  "subject": "made setup less jarring through black screen",
+  "at": 1796259461,
   "changed": false
  },
  "scripts": {
-  "commit": "31b3e2d",
-  "subject": "review_flags: clearer setup errors",
-  "at": 1796251577
+  "commit": "2e6c3bd",
+  "subject": "made setup less jarring through black screen",
+  "at": 1796259461
  },
- "published": 1796259703
+ "published": 1796261593
 }
