@@ -14,10 +14,12 @@ try {
 </script>
 <style>
 html.firstrun, html.firstrun body { background: #000; }
-html.firstrun body > :not(#dlgLevel) { visibility: hidden; }
+html.firstrun body > :not(#dlgLevel):not(#tour) { visibility: hidden; }
+html.reveal body > :not(#tour):not(dialog) { animation: pagein .6s ease both; }
+@keyframes pagein { from { opacity: 0; } to { opacity: 1; } }
 </style>
 <title>Crux Drills</title>
-<script>window.CRUX_VERSION = {"commit": "b6dee7b", "subject": "made my own interactive steps", "at": 1796357539, "changed": false};</script>
+<script>window.CRUX_VERSION = {"commit": "238919a", "subject": "added several optimizations to interactive tour", "at": 1796360312, "changed": false};</script>
 <script>window.CRUX_DECK_URL = "deck/index.json";</script>
 <script>window.CRUX_ENGINE = "engine/stockfish-19-lite-single.js";</script>
 <script>window.CRUX_FLAGS = "https://script.google.com/macros/s/AKfycby69_MJSwBs9jFqUpzoIxy5xLRyON5SGxIhfqYJm7Z7YmuBjNGBbb_KfWcZSLtvZ2e-bg/exec";</script>
@@ -310,6 +312,9 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
 #dlgProgress .dlg > * { flex-shrink: 0; }
 #dlgProgress .dlg > .tiles { flex: 0 1 auto; min-height: 64px; }
 .tour { position: fixed; inset: 0; z-index: 100; }
+/* Keyboard shortcuts: only on a device with a keyboard and mouse (none on phones and tablets) */
+@media (hover: none), (pointer: coarse) { .kbdonly, .keys, kbd { display: none !important; } }
+.side { padding-bottom: var(--tourpad, 0px); }     /* the tour's card along the bottom (a phone): the panel scrolls clear of it */
 .tour.pass { pointer-events: none; }                 /* a step where you play: only the board takes clicks */
 .tour.pass .tour-card, .tour-block { pointer-events: auto; }
 .tour-block { position: fixed; }
@@ -773,8 +778,8 @@ details.more > summary:hover { color: var(--ink); }
     <p id="helpFlag" hidden><b>Beta: flag a group.</b> Drilling one group and its cruxes don't share one idea?
       Tap <b>⚑ Flag</b> in the bar above the board. That sends the group as it is now, to be looked at.</p>
     <p><b>Your progress</b> is kept on this device, works offline, and can sync between devices (Settings).</p>
-    <h3>Keyboard</h3>
-    <p class="keylist"><kbd>A</kbd> show answer · <kbd>Enter</kbd> next · <kbd>←</kbd><kbd>→</kbd> step through ·
+    <h3 class="kbdonly">Keyboard</h3>
+    <p class="keylist kbdonly"><kbd>A</kbd> show answer · <kbd>Enter</kbd> next · <kbd>←</kbd><kbd>→</kbd> step through ·
       <kbd>M</kbd> drill / puzzles · <kbd>G</kbd> drill its group · <kbd>P</kbd> progress · <kbd>H</kbd> history · <kbd>C</kbd> chart ·
       <kbd>S</kbd> settings · <kbd>E</kbd> Stockfish · <kbd>?</kbd> help</p>
   </div>
@@ -2330,7 +2335,8 @@ function renderFocus() {
 }
 const AUTO_CRUX_MS = 300, AUTO_PUZZLE_MS = 1600;
 function stopTimers() {
-  clearTimeout(app.doneTimer); clearTimeout(app.timer); clearTimeout(app.playTimer); clearTimeout(app.introTimer); app.timer = app.playTimer = app.introTimer = null; $("btnNext").textContent = "Next puzzle"; }
+  clearTimeout(app.doneTimer); clearTimeout(app.timer); clearTimeout(app.playTimer); clearTimeout(app.introTimer); app.timer = app.playTimer = app.introTimer = null;
+  $("btnNext").textContent = app.focus && app.focus.drill || (app.cur && !app.cur.whole) ? "Next crux" : "Next puzzle"; }
 function nextPuzzle() {
   stopTimers();
   const nx = sched.next(Date.now(), app.ahead);
@@ -3041,7 +3047,7 @@ const chart = {
     const all = this.days(), { unit, pts } = this.points(all);
     this.cur = { all, unit, pts };
     const first = all.find(d => d.L !== null);
-    $("chartNote").textContent = first && pts.length && pts[0].L === null
+    $("chartNote").textContent = !demo.on && first && pts.length && pts[0].L === null
       ? `Known from ${this.fmtDay(first.t, "day")}.` : "";
     if (!all.some(d => d.L)) {
       $("chartPlot").innerHTML = `<div class="cempty">Learn a group and your progress shows here.</div>`;
@@ -3143,7 +3149,7 @@ const hist = {
     return o;
   },
   add(st, e) {
-    if (demo.on) return;                                 // the tour's moves: not kept
+    if (demo.on && !demo.keepHist) return;               // the tour's moves: not kept (shown only to someone with no history yet, in the tour's copy)
     st.days = st.days || {};
     st.days[today()] = (st.days[today()] || 0) + 1;      // for the streak
     // For the Chart: per device and day (so two devices on the same day add up when synced) puzzles done,
@@ -4405,7 +4411,10 @@ const demo = {
     stopTimers();
     document.querySelectorAll("dialog[open]").forEach(d => d.close());
     this.saved = { ...app };
-    this.on = true; this.forget = null; this.tried = null; this.phase = null; this.tab = null; this.focusEl = null;
+    this.on = true; this.forget = null; this.tried = null; this.phase = null; this.tab = null; this.focusEl = null; this.explore = false;
+    // No history yet: the tour's moves go into its copy's History and Chart, so those steps have something to show.
+    // The copy is thrown away when the tour ends, so they're never kept.
+    this.keepHist = !Object.keys(this.saved.state.history || {}).length;
     // Someone who's learned groups already: the tour uses one of those (the newest), so it gives nothing away
     // of what's to come; else the first crux the app gives you.
     this.known = Object.values(this.saved.state.groups || {}).some(s => s && s.status === "review");
@@ -4484,6 +4493,7 @@ const demo = {
     el.click();
     await this.wait(160);
     c.classList.remove("press");
+    tour.place();                                        // the page may have moved (a bar appeared, a panel changed)
     return true;
   },
   /* The pointer, shown near where it's going if it isn't showing already. */
@@ -4580,6 +4590,7 @@ const demo = {
     this.moving = false;
     if (t !== tour.tok || !app.cur || app.cur.finished) return;
     onUserMove(m);
+    requestAnimationFrame(() => tour.place());
     if (app.cur && app.cur.finished) setTimeout(() => { if (t === tour.tok) this.cursor(false); }, 1100);   // done: the pointer fades
   },
   /* Move names for the tour's words: "Nf6+", "…gxf6". */
@@ -4589,6 +4600,8 @@ const demo = {
   side(c) { return parseFen(c.fen).w ? "White" : "Black"; },
 };
 
+/* A section's keyboard shortcut, after its name in the tour (on a device with a keyboard). */
+function tk(key) { return matchMedia("(hover: hover) and (pointer: fine)").matches ? ` (<kbd>${key}</kbd>)` : ""; }
 const tour = {
   open: false, i: 0, list: [], isNews: false, tok: 0, done: null,
   /* The tour: a crux from the app played wrong, its group drilled, and where everything else is. */
@@ -4601,14 +4614,17 @@ const tour = {
         + "<br><br>A quick tour on a real crux. Nothing in it is saved to your progress.",
       enter: async t => { await demo.ready; if (t === tour.tok) await demo.begin(false, t); } },
     { target: ".main", title: "A wrong move", when: () => !!(demo.pick && demo.pick.tm),
+      interactive: () => demo.explore, allow: "#lines .mv, #btnBack, #btnFwd, .boardwrap",
       text: () => {
         const p = demo.pick, s = demo.san(p.c.fen, p.tm.u), lm = p.c.pf && p.c.lm ? demo.san(p.c.pf, [p.c.lm])[0] : "";
         return (lm ? `After <b>${lm}</b>, a` : "A") + ` common mistake here is <b>${s[0]}</b>. `
           + `When you go wrong, you see the answer and the <b>tempting</b> line: here <b>${s[1] || "the reply"}</b> refutes it. `
-          + "Select any move in a line, or use ‹ ›, to see it on the board.";
+          + "Select any move in a line, or use ‹ ›, to see it on the board."
+          + (demo.explore ? " <b>Try it now.</b>" : "");
       },
       enter: async t => {
         const p = demo.pick;
+        demo.explore = false;
         demo.fresh(); await demo.begin(false, t);
         await demo.play(p.tm.u[0], t);
         await demo.wait(900); if (t !== tour.tok) return;
@@ -4619,11 +4635,15 @@ const tour = {
           if (!mv || !(await demo.tap(mv, t, i === 2 ? 750 : 450))) break;
           await demo.wait(900); if (t !== tour.tok) return;
         }
+        // your turn: the lines and ‹ › take clicks now
+        demo.cursor(false); demo.focusEl = $("lines"); demo.explore = true;   // (the card keeps clear of the lines)
+        $("tourText").innerHTML = tour.list[tour.i].text();
+        tour.place();
       } },
     { target: () => app.focus ? ".main" : ".main", title: "Drill the group", when: () => !!demo.pick,
       text: () => {
         const n = membersInRange(demo.pick.g).length || demo.pick.g.members.length;
-        return `Cruxes that share an idea form a <b>group</b>${n > 1 ? ` (this one has ${n})` : ""}. After a miss, <b>Drill group</b> `
+        return `Cruxes that share an idea form a <b>group</b>${n > 1 ? ` (this one has ${n})` : ""}. After a miss, <b>Drill group</b>${tk("G")} `
           + "gives you its cruxes one after another: different positions, same idea, until you find it every time. Here are two.";
       },
       enter: async t => {
@@ -4639,8 +4659,8 @@ const tour = {
         }
       } },
     { target: () => app.focus ? "#focusBar" : ".side", title: "Back to the main drill", when: () => !!demo.pick,
-      text: () => "<b>← Main drill</b> takes you back to your regular practice: new groups, and learned ones when they're due for review. "
-        + "As you learn groups, <b>Puzzles</b> fills up with whole lichess puzzles built from them.",
+      text: () => `<b>← Main drill</b>${tk("G")} takes you back to your regular practice: new groups, and learned ones when they're due for review. `
+        + `As you learn groups, <b>Puzzles</b>${tk("M")} fills up with whole lichess puzzles built from them.`,
       enter: async t => {
         if (!app.focus) { demo.fresh(); demo.closeDialogs(); startFocus(demo.pick.g, true); await demo.live(t); await demo.wait(500); }
         if (t !== tour.tok) return;
@@ -4648,34 +4668,33 @@ const tour = {
         await demo.wait(700); if (t === tour.tok) { demo.cursor(false); tour.place(); }
       } },
     { target: "#dlgProgress", title: "Progress", interactive: true,
-      text: () => "Every group is a tile: grey is new, amber is being learned, green is learned (darker: known longer). "
-        + "Scroll through them, and select one to see its cruxes. (<kbd>P</kbd>)",
+      text: () => `<b>Progress</b>${tk("P")}: every group is a tile. Grey is new, amber is being learned, green is learned (darker: known longer). `
+        + "Scroll through them, and select one to see its cruxes.",
       enter: () => { demo.cursor(false); demo.open("dlgProgress"); } },
-    { target: () => "#" + (demo.tab || "dlgHistory"), title: "History and Chart",
-      text: () => "<b>History</b> (<kbd>H</kbd>) lists every crux and puzzle you do and where you went wrong, with buttons to look again, redo it or drill its group. "
-        + "<b>Chart</b> (<kbd>C</kbd>) shows the groups you've learned over time.",
-      enter: async t => {
-        demo.cursor(false);
-        for (const id of ["dlgHistory", "dlgChart"]) {
-          demo.tab = id; demo.open(id); tour.place();
-          await demo.wait(3200); if (t !== tour.tok) return;
-        }
-      } },
+    { target: "#dlgHistory", title: "History", interactive: true,
+      text: () => `<b>History</b>${tk("H")} lists every crux and puzzle you do, where you went wrong, and buttons to look at it again, redo it, or drill its group.`
+        + (demo.keepHist ? " Here it shows the tour's moves; they're cleared when the tour ends." : ""),
+      enter: () => { demo.tab = null; demo.cursor(false); demo.open("dlgHistory"); } },
+    { target: "#dlgChart", title: "Chart", interactive: true,
+      text: () => `<b>Chart</b>${tk("C")} shows how many groups you've learned over time. Try the time frames: a week, a month, three months, a year, or all.`
+        + (demo.keepHist ? " Today's point comes from the tour's moves." : ""),
+      enter: () => { demo.cursor(false); demo.open("dlgChart"); } },
     { title: "Works offline", when: () => store.hosted,
       text: () => "The puzzles are saved on this device, so the app works without an internet connection: on a plane, in the mountains, anywhere.",
-      enter: () => { demo.tab = null; demo.closeDialogs(); demo.cursor(false); } },
+      enter: () => { demo.tab = null; demo.focusEl = null; demo.closeDialogs(); demo.cursor(false); } },
     { target: "#dlgSettings", title: "Settings",
-      text: () => (sync.available() ? "<b>Sync</b> keeps your progress the same on all your devices, with no account; it catches up when you're back online. " : "")
-        + "Here you also set your level, how many reviews a day, and whether the next crux comes straight away. (<kbd>S</kbd>)",
+      text: () => `<b>Settings</b>${tk("S")}: `
+        + (sync.available() ? "<b>Sync</b> keeps your progress the same on all your devices, with no account, and catches up when you're back online. Here you also set " : "set ")
+        + "your level, how many reviews a day, and whether the next crux comes straight away.",
       enter: () => { demo.tab = null; demo.cursor(false); demo.open("dlgSettings"); } },
     { target: "#dlgHelp", title: "Help",
-      text: () => "<b>Help</b> explains how the app works, lists the keyboard shortcuts, and has this tour again. Press <kbd>?</kbd> any time to open it."
+      text: () => `<b>Help</b>${tk("?")} explains how the app works${tk("?") ? ", lists the keyboard shortcuts," : ""} and has this tour again.`
         + (app.booting ? " Now, choose your level." : ""),
       next: () => app.booting ? "Choose my level" : "Done",
       enter: async t => {
         demo.cursor(false); demo.open("dlgHelp");
         const box = $("dlgHelp").querySelector(".dlg"), keys = $("dlgHelp").querySelector(".keylist");
-        await demo.wait(1200); if (t !== tour.tok || !keys) return;
+        await demo.wait(1200); if (t !== tour.tok || !keys || !keys.offsetParent) return;
         box.scrollTo({ top: Math.max(0, keys.offsetTop - box.clientHeight / 2), behavior: "smooth" });
       } },
   ],
@@ -4724,16 +4743,25 @@ const tour = {
     this.open = true; this.i = 0;
     $("tourCard").classList.add("fresh");                // first showing: in place at once, no glide
     $("tour").hidden = false;
-    document.documentElement.classList.remove("firstrun");    // (the first time: nothing's on the board yet)
     this.show(0);
     // the steps that apply (a crux with a tempting move, puzzles...) once the first crux is chosen
-    if (!updates) demo.ready.then(() => { if (this.open && !this.isNews) { this.list = this.steps.filter(s => this.applies(s)); this.show(this.i); } });
+    // the steps that apply, once the crux is chosen: the step you're on stays, without starting over (no flash)
+    if (!updates) demo.ready.then(() => {
+      if (!this.open || this.isNews) return;
+      const on = this.list[this.i];
+      this.list = this.steps.filter(s => this.applies(s));
+      this.i = Math.max(0, this.list.indexOf(on));
+      $("tourStep").textContent = `${this.i + 1} of ${this.list.length}`;
+      this.place();
+    });
   },
   /* skip: Skip (or Esc) - for the updates, every piece counts as seen. */
   close(skip) {
     if (!this.open) return;
     this.open = false; this.tok++;
     $("tour").hidden = true;
+    this.reveal();
+    document.documentElement.style.setProperty("--tourpad", "0px");
     if (!this.isNews) demo.exit();                      // your own puzzles and progress back, as they were
     if (this.isNews) { if (skip) this.markSeen(this.list.map(u => u.id)); }
     // The tour covers what the updates say: a new user starts with them all seen.
@@ -4744,6 +4772,7 @@ const tour = {
   },
   async show(i) {
     this.i = i = Math.max(0, Math.min(i, this.list.length - 1));
+    if (demo.on) demo.explore = false;
     const t = ++this.tok, n = this.list.length, st = this.list[i], last = i === n - 1;
     if (this.isNews) this.markSeen([st.id]);    // seen once shown: closing part-way keeps the rest for next time
     const card = $("tourCard");
@@ -4763,17 +4792,26 @@ const tour = {
       try { await st.enter(t); } catch (e) { console.error(e); }
       if (t !== this.tok) return;
     }
+    tour.reveal();
     const el = this.target();
     if (el && !el.matches("dialog")) { const r = el.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({ block: "nearest" }); }
     this.place();
     setTimeout(() => { if (t === this.tok) this.place(); }, 350);   // after anything that moved (the board's pieces, a window)
+  },
+  /* The first time: the page (black till now) fades in, its crux on the board already. */
+  reveal() {
+    const h = document.documentElement;
+    if (!h.classList.contains("firstrun")) return;
+    h.classList.add("reveal"); h.classList.remove("firstrun");
+    setTimeout(() => h.classList.remove("reveal"), 700);
   },
   target() { let sel = this.list[this.i].target; if (typeof sel === "function") sel = sel(); const el = sel && document.querySelector(sel); return el && (el.offsetParent || el.matches("dialog[open]")) ? el : null; },
   /* Spotlight the target, and put the card below it, above it, beside it, or (no room) at the bottom of the screen. */
   place() {
     if (!this.open) return;
     const card = $("tourCard"), spot = $("tourSpot"), el = this.target();
-    const play = !!(this.list[this.i] && this.list[this.i].interactive && el);
+    const st0 = this.list[this.i], it = st0 && st0.interactive;
+    const play = !!((typeof it === "function" ? it() : it) && el);
     $("tour").classList.toggle("pass", play);
     const blocks = document.querySelectorAll(".tour-block");
     blocks.forEach(b => { b.hidden = !play; });
@@ -4784,33 +4822,40 @@ const tour = {
     }
     const vw = innerWidth, vh = innerHeight, pad = 6, gap = 12, m = 12;
     const cw = card.offsetWidth, ch = card.offsetHeight;
-    if (!el) {
+    if (!el && (!demo.on || this.i === 0)) {              // the welcome (and the updates' notes): in the middle
       spot.className = "tour-spot none"; spot.removeAttribute("style");
       card.style.left = Math.max(m, (vw - cw) / 2) + "px"; card.style.top = Math.max(m, (vh - ch) / 2) + "px";
+      document.documentElement.style.setProperty("--tourpad", "0px");
       return;
     }
-    const r = el.getBoundingClientRect();
-    spot.className = "tour-spot";
-    Object.assign(spot.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + 2 * pad + "px", height: r.height + 2 * pad + "px" });
-    let left = r.left + r.width / 2 - cw / 2, top;
-    if (vh - r.bottom - pad - gap >= ch + m) top = r.bottom + pad + gap;
-    else if (r.top - pad - gap >= ch + m) top = r.top - pad - gap - ch;
-    else if (vw - r.right - pad - gap >= cw + m) { left = r.right + pad + gap; top = Math.min(Math.max(m, r.top), vh - ch - m); }
-    else if (r.left - pad - gap >= cw + m) { left = r.left - pad - gap - cw; top = Math.min(Math.max(m, r.top), vh - ch - m); }
-    else {
-      top = vh - ch - m;
-      const f = demo.on && demo.focusEl && demo.focusEl.isConnected ? demo.focusEl.getBoundingClientRect() : null;
-      if (f) {                                                           // never over what the pointer is pressing
-        const over = (x, y) => f.left < x + cw && x < f.right && f.top < y + ch && y < f.bottom;
-        const x0 = Math.min(Math.max(m, left), vw - cw - m);
-        if (over(x0, top)) {
-          const xs = [vw - cw - m, m].find(x => !over(x, top));
-          if (xs !== undefined) left = xs; else if (f.top > ch + 2 * m) top = m;
-        }
-      }
+    const r = el ? el.getBoundingClientRect() : { left: vw / 2, right: vw / 2, top: vh / 2, bottom: vh / 2, width: 0, height: 0 };
+    if (!el) { spot.className = "tour-spot none"; spot.removeAttribute("style"); }
+    if (el) {
+      spot.className = "tour-spot";
+      Object.assign(spot.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + 2 * pad + "px", height: r.height + 2 * pad + "px" });
     }
-    card.style.left = Math.min(Math.max(m, left), vw - cw - m) + "px";
-    card.style.top = Math.max(m, top) + "px";
+    // what the card must not cover: on the board's steps, the board and the panel's working parts (and what the
+    // pointer presses); on a window's steps, the window
+    const vis = e => e && e.isConnected && e.offsetParent && e.getBoundingClientRect();
+    const onPage = !el || !el.matches("dialog");
+    const keep = (onPage ? [".boardwrap", "#focusBar", ".statusrow", ".actions", "#focusRow", "#lines"].map(q => document.querySelector(q)) : [])
+      .concat(!el || (onPage && el.matches(".main")) ? [] : [el], demo.on && demo.focusEl ? [demo.focusEl] : [])
+      .map(vis).filter(x => x && x.width && x.height);
+    const fits = (x, y) => x >= m - 0.5 && y >= m - 0.5 && x + cw <= vw - m + 0.5 && y + ch <= vh - m + 0.5;
+    const clear = (x, y) => keep.every(k => !(k.left < x + cw && x < k.right && k.top < y + ch && y < k.bottom));
+    const cx = Math.min(Math.max(m, r.left + r.width / 2 - cw / 2), vw - cw - m), cy = Math.min(Math.max(m, r.top), vh - ch - m);
+    const cands = (el ? [[cx, r.bottom + pad + gap], [cx, r.top - pad - gap - ch], [r.right + pad + gap, cy], [r.left - pad - gap - cw, cy]] : []).concat([
+                   [vw - cw - m, vh - ch - m], [m, vh - ch - m], [(vw - cw) / 2, vh - ch - m], [vw - cw - m, 64], [m, 64]]);
+    let at = cands.find(([x, y]) => fits(x, y) && clear(x, y)), dock = false;
+    if (!at) { at = [Math.max(m, (vw - cw) / 2), vh - ch - m]; dock = true; }     // no free room (a phone): along the bottom
+    card.style.left = at[0] + "px";
+    card.style.top = at[1] + "px";
+    // docked: the page's panel can scroll above the card, and what the pointer presses is scrolled into view
+    document.documentElement.style.setProperty("--tourpad", dock ? `${ch + 2 * m}px` : "0px");
+    if (dock && demo.on && demo.focusEl) requestAnimationFrame(() => {
+      const f = vis(demo.focusEl), side = document.querySelector(".side");
+      if (f && side && side.contains(demo.focusEl) && f.bottom > at[1] - 8) side.scrollTop += f.bottom - at[1] + 16;
+    });
   },
   /* While the tour is open, the page's own shortcuts are off. Enter and Space press the focused button. */
   key(ev) {
@@ -4827,7 +4872,10 @@ $("btnTour").addEventListener("click", () => tour.start());
 document.addEventListener("click", ev => {
   if (!demo.on || !ev.isTrusted) return;
   const d = ev.target.closest && ev.target.closest("dialog.demo-open");
-  if (d && ev.target.closest("button, a, select, input, label, summary") && !ev.target.closest(".tile")) { ev.preventDefault(); ev.stopImmediatePropagation(); }
+  if (d && ev.target.closest("button, a, select, input, label, summary") && !ev.target.closest(".tile, #chartRange button")) { ev.preventDefault(); ev.stopImmediatePropagation(); }
+  // a step you can try things on: only what it lets you press
+  const st = tour.open && tour.list[tour.i];
+  if (st && st.allow && !d && ev.target.closest(".main") && !ev.target.closest(st.allow)) { ev.preventDefault(); ev.stopImmediatePropagation(); }
 }, true);
 $("tourNext").addEventListener("click", () => (tour.i < tour.list.length - 1 ? tour.show(tour.i + 1) : tour.close()));
 $("tourBack").addEventListener("click", () => tour.show(tour.i - 1));

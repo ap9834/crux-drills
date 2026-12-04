@@ -1,14 +1,14 @@
 {
  "app": {
-  "commit": "b6dee7b",
-  "subject": "made my own interactive steps",
-  "at": 1796357539,
+  "commit": "238919a",
+  "subject": "added several optimizations to interactive tour",
+  "at": 1796360312,
   "changed": false
  },
  "scripts": {
-  "commit": "b6dee7b",
-  "subject": "made my own interactive steps",
-  "at": 1796357539
+  "commit": "238919a",
+  "subject": "added several optimizations to interactive tour",
+  "at": 1796360312
  },
- "published": 1796360207
+ "published": 1796362171
 }
