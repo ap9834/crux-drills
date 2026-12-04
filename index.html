@@ -17,7 +17,7 @@ html.firstrun, html.firstrun body { background: #000; }
 html.firstrun body > :not(#dlgLevel) { visibility: hidden; }
 </style>
 <title>Crux Drills</title>
-<script>window.CRUX_VERSION = {"commit": "dcb290b", "subject": "improved graph window and hid cruxes", "at": 1796273193, "changed": false};</script>
+<script>window.CRUX_VERSION = {"commit": "8a1c67d", "subject": "added interactive demo", "at": 1796349846, "changed": false};</script>
 <script>window.CRUX_DECK_URL = "deck/index.json";</script>
 <script>window.CRUX_ENGINE = "engine/stockfish-19-lite-single.js";</script>
 <script>window.CRUX_FLAGS = "https://script.google.com/macros/s/AKfycby69_MJSwBs9jFqUpzoIxy5xLRyON5SGxIhfqYJm7Z7YmuBjNGBbb_KfWcZSLtvZ2e-bg/exec";</script>
@@ -310,6 +310,15 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
 #dlgProgress .dlg > * { flex-shrink: 0; }
 #dlgProgress .dlg > .tiles { flex: 0 1 auto; min-height: 64px; }
 .tour { position: fixed; inset: 0; z-index: 100; }
+.tour-cursor { position: fixed; left: 0; top: 0; z-index: 120; pointer-events: none; opacity: 0; transition: opacity .2s;
+               filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+.tour-cursor.on { opacity: 1; }
+.tour-cursor svg { display: block; transform-origin: 4px 2px; transition: transform .15s; }
+.tour-cursor.press svg { transform: scale(.82); }
+#modePuzzles.tourpulse .badge, #modePuzzles.tourpulse #pzReadyN { animation: tourpulse 1.1s ease-in-out 3; }
+@keyframes tourpulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(59,140,255,.0); } 50% { transform: scale(1.35); box-shadow: 0 0 0 6px rgba(59,140,255,.35); } }
+/* The tour's windows (Progress, History, Chart): shown under the tour, at the top, leaving room for its card */
+dialog.demo-open { position: fixed; z-index: 90; inset: 12px 0 auto 0; margin: 0 auto; height: min(600px, calc(100dvh - 250px)) !important; }
 .tour-spot { position: fixed; border-radius: 8px; box-shadow: 0 0 0 200vmax rgba(0,0,0,.72); outline: 2px solid var(--accent);
              transition: left .2s ease, top .2s ease, width .2s ease, height .2s ease; pointer-events: none; }
 .tour-spot.none { left: 50%; top: 50%; width: 0; height: 0; outline: none; }
@@ -510,7 +519,7 @@ details.more > summary:hover { color: var(--ink); }
 .tab.on { background: var(--accent); color: #00142b; cursor: default; }
 /* Chart tab */
 .chartdlg { gap: 12px; }
-.chartctl { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.chartctl { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 12px; flex-wrap: wrap; }
 .seg { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: #0b0c0f; }
 .seg button { border: 0; background: none; color: var(--muted); font: 600 13px/1 var(--font-body); padding: 7px 10px; border-radius: 6px; cursor: pointer; }
 .seg button:hover { color: var(--ink); }
@@ -525,12 +534,7 @@ details.more > summary:hover { color: var(--ink); }
 .cplot .grid line { stroke: var(--line); stroke-width: 1; }
 .cplot .grid text, .cplot .xax text { fill: var(--muted); font: 11px var(--font-body); font-variant-numeric: tabular-nums; }
 .cplot .cempty { padding: 50px 10px; text-align: center; color: var(--muted); font-size: 14px; border: 1px dashed var(--line); border-radius: 10px; }
-.cstats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.cstats div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #0b0c0f; min-width: 0; }
-.cstats b { display: block; font: 700 20px/1.2 var(--font-display); color: var(--ink); font-variant-numeric: tabular-nums; }
-.cstats span { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) {
-  .cstats { grid-template-columns: repeat(2, 1fr); }
   .seg button { padding: 7px 8px; }
   .cval { font-size: 26px; }
 }
@@ -771,14 +775,11 @@ details.more > summary:hover { color: var(--ink); }
     <button class="btn ib xbtn" type="button" id="btnChartClose" title="Close (Esc)" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
   <div class="dlg chartdlg">
     <div class="chartctl">
-      <div class="seg" id="chartMetric" role="group" aria-label="What to show">
-        <button type="button" data-m="learned">Learned</button><button type="button" data-m="done">Puzzles</button><button type="button" data-m="acc">Accuracy</button></div>
+      <div class="chead"><div class="cval" id="chartVal"></div><div class="csub" id="chartSub"></div></div>
       <div class="seg" id="chartRange" role="group" aria-label="Time frame">
         <button type="button" data-r="7">1W</button><button type="button" data-r="30">1M</button><button type="button" data-r="91">3M</button><button type="button" data-r="365">1Y</button><button type="button" data-r="0">All</button></div>
     </div>
-    <div class="chead"><div class="cval" id="chartVal"></div><div class="csub" id="chartSub"></div></div>
     <div class="cplot" id="chartPlot"></div>
-    <div class="cstats" id="chartStats"></div>
     <p class="hint" id="chartNote"></p>
   </div>
 </dialog>
@@ -1069,11 +1070,12 @@ const deckLoad = {
     this.fetchChunk = k => {
       this.running++;
       this.json(new URL(all[k], location.href).href, true).then(body => {
-        if (k >= nC) for (const r of body.rows) { const p = this.expandPuzzle(r); app.pzById.set(p.id, p); }
+        const real = demo.on ? demo.saved : app;       // (during the tour: the real ones, put aside)
+        if (k >= nC) for (const r of body.rows) { const p = this.expandPuzzle(r); real.pzById.set(p.id, p); }
         else for (const r of body.rows) {
           const c = this.expand(r);
           deck.cruxes.push(c);
-          app.byId.set(c.id, c);
+          real.byId.set(c.id, c);
         }
         this.loaded++;
         settle[k].ok();
@@ -1303,6 +1305,7 @@ const store = {
      tens of milliseconds, so they wait for a quiet moment, at most 1.5 s, and drilling quickly does it once;
      leaving or hiding the page (or syncing) writes it at once. */
   save(state) {
+    if (demo.on) { app.version++; return; }           // the tour's example: never saved
     state.saved = Date.now();
     app.version++;
     this.pending = state;
@@ -1690,6 +1693,12 @@ const sched = {
     return "unknown";
   },
   pickCrux(g) {
+    const id = this.pickCrux1(g);
+    if (!app.tourSeen || id !== app.tourSeen || demo.on) return id;
+    const ids = membersInRange(g).length ? membersInRange(g) : g.members;
+    return ids.find(x => x !== id) || id;
+  },
+  pickCrux1(g) {
     const s = this.gs(g.sig), mine = membersInRange(g).length ? membersInRange(g) : g.members;
     if (!s || s.status === "learning") {
       const step = s ? s.step : 0;                     // new groups start with their primers, in order
@@ -2293,7 +2302,7 @@ function renderFocus() {
       + (f.n && left ? ` · ${left} not seen` : "");
   } else if (g) $("focusText").innerHTML = `Only <b>group ${g.num + 1}</b>`;
   if (g) $("btnFocusExit").textContent = f.drill ? "← Main drill" : "← Regular puzzles";
-  const fb = $("btnFlag"), fs = g && flags.on() ? flags.state(g) : null;
+  const fb = $("btnFlag"), fs = g && flags.on() && !demo.on ? flags.state(g) : null;
   fb.hidden = fs === null;
   if (fs !== null) {
     fb.textContent = fs ? "⚑ Flagged" : "⚑ Flag";
@@ -2421,7 +2430,7 @@ function startPuzzle(group, c, whole) {
   const s = group ? sched.gs(group.sig) : null;
   const stateName = !s || s.status === "learning" ? "new" : s.status;
   // Remembered for this tab: a reload (an accidental swipe, say) comes back to this puzzle, not a new one.
-  try { sessionStorage.setItem(PAGE_KEY + "cur", JSON.stringify({ id: c.id, whole: !!whole, g: group ? group.sig : null,
+  if (!demo.on) try { sessionStorage.setItem(PAGE_KEY + "cur", JSON.stringify({ id: c.id, whole: !!whole, g: group ? group.sig : null,
                                                                  f: app.focus ? app.focus.sig : null, d: !!(app.focus && app.focus.drill) })); } catch (e) {}
   // A whole puzzle: every one of your moves to its end. A crux on its own: one move, the one that matters.
   app.cur = { group, c, whole: whole || null, idx: 0, last: whole ? Math.max(0, whole.u.length - 1) : 0,
@@ -2541,7 +2550,7 @@ function finish(ok, tempt, played) {
   const cur = app.cur;
   if (!cur || cur.finished) return;
   // Done: a reload goes on to the next one (still in the group you're practising or drilling, if any).
-  try { sessionStorage.setItem(PAGE_KEY + "cur", JSON.stringify({ done: true, f: app.focus ? app.focus.sig : null,
+  if (!demo.on) try { sessionStorage.setItem(PAGE_KEY + "cur", JSON.stringify({ done: true, f: app.focus ? app.focus.sig : null,
                                                                  d: !!(app.focus && app.focus.drill) })); } catch (e) {}
   if (cur.whole && !ok && cur.failAt === undefined) {
     cur.failAt = cur.idx + (cur.idx % 2);             // Show answer (between moves: your next one)
@@ -2926,11 +2935,9 @@ document.addEventListener("keydown", ev => {
 });
 
 /* ------------------------------------------------------------------ chart */
-/* Progress over time, like a stock chart: groups learned, puzzles done a day, or how many you got right;
-   over a week, a month, three months, a year or everything. Drag across it (or hover) to read a day.
-   From st.stats (per device and day: done, right, learned; synced, so devices add up), filled in before
-   it existed from st.days (done by day) and the history (right or not; and, walking back from today's
-   count, groups learned and lost). */
+/* Groups learned over time, like a stock chart: over a week, a month, three months, a year or everything.
+   Drag across it (or hover) to read a day. From st.stats (per device and day; synced: each day's last count),
+   and before that, walking back from today's count through the history's groups learned and lost. */
 function statsDevice() {
   let d = lsGet(PAGE_KEY + "dev");
   if (!d) { d = Math.random().toString(36).slice(2, 8); lsSet(PAGE_KEY + "dev", d); }
@@ -2947,202 +2954,139 @@ function dayStart(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.g
 function keyOfDay(t) { return dayKey(new Date(t)); }
 const chart = {
   pref: null,
-  P() { return this.pref || (this.pref = Object.assign({ m: "learned", r: 30 }, lsGet(PAGE_KEY + "chart") || {})); },
+  P() { return this.pref || (this.pref = Object.assign({ r: 30 }, lsGet(PAGE_KEY + "chart") || {})); },
   setPref(k, v) { this.P()[k] = v; lsSet(PAGE_KEY + "chart", this.P()); this.render(); },
-  /* Every day from the first with anything to today: {t, n, ok, graded, L} (L: learned at the day's end, or null). */
+  /* Every day from the first with anything to today: {t, k, L} (L: groups learned at the day's end, or null). */
   days() {
-    const st = app.state, by = new Map(), get = k => by.get(k) || (by.set(k, { n: 0, ok: 0, graded: 0, sN: 0, sOk: 0, L: null, Lt: 0, hN: 0, hOk: 0 }), by.get(k));
+    const st = app.state, by = new Map(), get = k => by.get(k) || (by.set(k, { L: null, Lt: 0 }), by.get(k));
     for (const [k, v] of Object.entries(st.stats || {})) {
-      const day = k.slice(k.indexOf("|") + 1), x = get(day);
-      x.sN += v.n || 0; x.sOk += v.ok || 0;
+      const x = get(k.slice(k.indexOf("|") + 1));
       if (typeof v.L === "number" && (v.t || 0) >= x.Lt) { x.L = v.L; x.Lt = v.t || 0; }
     }
-    for (const [day, n] of Object.entries(st.days || {})) get(day).dN = n;
+    for (const day of Object.keys(st.days || {})) get(day);
+    // before the numbers were kept: from today's count, back through the history's changes
     const H = Object.values(st.history || {}).filter(e => e && e.t).sort((a, b) => a.t - b.t);
-    for (const e of H) { const x = get(keyOfDay(e.t)); x.hN++; if (e.ok) x.hOk++; }
-    // groups learned before the numbers were kept: from today's count, back through the history's changes
     const isL = o => !!o && o.st === "review";
     const delta = e => e.p ? (e.gs || []).reduce((d, r) => d + (isL(r.a) - isL(r.b)), 0) : (e.b || e.a ? isL(e.a) - isL(e.b) : 0);
     const back = new Map();
     let L = learnedCount();
     for (let i = H.length - 1; i >= 0; i--) {
       const k = keyOfDay(H[i].t);
+      get(k);
       if (!back.has(k)) back.set(k, L);                  // the day's end: after its last entry
       L -= delta(H[i]);
     }
-    // the days, in order
     const keys = [...by.keys()];
     if (!keys.length) return [];
     const parse = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d).getTime(); };
-    let t0 = Math.min(...keys.map(parse));
     const end = dayStart(Date.now()), out = [];
     let lastL = null;
-    for (let t = dayStart(t0); t <= end; t = dayStart(t + DAYMS * 1.5)) {
+    for (let t = dayStart(Math.min(...keys.map(parse))); t <= end; t = dayStart(t + DAYMS * 1.5)) {
       const k = keyOfDay(t), x = by.get(k) || {};
-      const n = Math.max(x.sN || 0, x.dN || 0, x.hN || 0);
-      // right or not: from whichever knows more of the day's puzzles
-      const useS = (x.sN || 0) >= (x.hN || 0);
-      const graded = useS ? x.sN || 0 : x.hN || 0, ok = useS ? x.sOk || 0 : x.hOk || 0;
-      let Lday = typeof x.L === "number" ? x.L : back.has(k) ? back.get(k) : null;
-      if (Lday === null) Lday = lastL;                   // nothing happened: as the day before
-      if (Lday !== null) lastL = Lday;
-      out.push({ t, k, n, ok, graded, L: Lday });
+      let v = typeof x.L === "number" ? x.L : back.has(k) ? back.get(k) : null;
+      if (v === null) v = lastL;                         // nothing happened: as the day before
+      if (v !== null) lastL = v;
+      out.push({ t, k, L: v });
     }
-    if (out.length) out[out.length - 1].L = learnedCount();   // today: as it is now
+    out[out.length - 1].L = learnedCount();              // today: as it is now
     return out;
-  },
-  streaks(days) {
-    let best = 0, run = 0;
-    for (const d of days) { run = d.n ? run + 1 : 0; best = Math.max(best, run); }
-    return best;
   },
   /* The time frame's points: days, or (over more than four months) weeks. */
   points(all) {
     const r = +this.P().r, end = dayStart(Date.now());
     const from = r ? end - (r - 1) * DAYMS : (all.length ? all[0].t : end);
     let days = all.filter(d => d.t >= from);
-    // the time frame from its start even before you began (empty days), so 1W is always a week
-    if (r) {
+    if (r) {                                             // the whole time frame, so 1W is always a week
       const have = new Set(days.map(d => d.k)), pad = [];
-      for (let t = from; t <= end; t = dayStart(t + DAYMS * 1.5)) if (!have.has(keyOfDay(t))) pad.push({ t, k: keyOfDay(t), n: 0, ok: 0, graded: 0, L: null });
+      for (let t = from; t <= end; t = dayStart(t + DAYMS * 1.5)) if (!have.has(keyOfDay(t))) pad.push({ t, k: keyOfDay(t), L: null });
       if (pad.length) days = [...pad, ...days].sort((a, b) => a.t - b.t);
     }
-    // weeks: over more than four months; for how many you got right, over more than six weeks (a day's few puzzles jump about)
-    const span = days.length;
-    if (span <= 120 && !(this.P().m === "acc" && span > 45)) return { unit: "day", pts: days };
+    if (days.length <= 120) return { unit: "day", pts: days };
     const weeks = [];
     for (const d of days) {
       const w = weeks[weeks.length - 1];
-      if (!w || d.t - w.t >= 7 * DAYMS) weeks.push({ t: d.t, n: d.n, ok: d.ok, graded: d.graded, L: d.L, last: d.t });
-      else { w.n += d.n; w.ok += d.ok; w.graded += d.graded; if (d.L !== null) w.L = d.L; w.last = d.t; }
+      if (!w || d.t - w.t >= 7 * DAYMS) weeks.push({ t: d.t, L: d.L, last: d.t });
+      else { if (d.L !== null) w.L = d.L; w.last = d.t; }
     }
     return { unit: "week", pts: weeks };
   },
   fmtDay(t, unit) {
     const d = new Date(t), o = { month: "short", day: "numeric" };
-    if (new Date(t).getFullYear() !== new Date().getFullYear()) o.year = "numeric";
+    if (d.getFullYear() !== new Date().getFullYear()) o.year = "numeric";
     const a = d.toLocaleDateString(undefined, o);
     return unit === "week" ? `Week of ${a}` : a;
   },
-  value(p, m) { return m === "learned" ? p.L : m === "done" ? p.n : p.graded ? Math.round(100 * p.ok / p.graded) : null; },
   render() {
     if (!$("dlgChart").open) return;
-    const { m, r } = this.P();
-    document.querySelectorAll("#chartMetric button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
+    const r = this.P().r;
     document.querySelectorAll("#chartRange button").forEach(b => b.classList.toggle("on", +b.dataset.r === +r));
     const all = this.days(), { unit, pts } = this.points(all);
-    this.cur = { all, unit, pts, m };
-    const any = all.some(d => d.n);
-    // the tiles under the chart: for the time frame, and all-time bests
-    const inR = pts.reduce((a, p) => ({ n: a.n + p.n, ok: a.ok + p.ok, g: a.g + p.graded }), { n: 0, ok: 0, g: 0 });
-    const practised = r ? all.filter(d => d.t >= pts[0].t && d.n).length : all.filter(d => d.n).length;
-    const bestDay = all.reduce((b, d) => (d.n > (b ? b.n : 0) ? d : b), null);
-    const sk = streak();
-    $("chartStats").innerHTML = [
-      [practised, `day${practised === 1 ? "" : "s"} practised`],
-      [`${sk.n}`, `day streak${sk.n && !sk.done ? " (today to go)" : ""}`],
-      [this.streaks(all), "best streak"],
-      [bestDay ? bestDay.n : 0, bestDay ? `best day, ${this.fmtDay(bestDay.t, "day")}` : "best day"],
-    ].map(([v, l]) => `<div><b>${v}</b><span>${escapeHtml(String(l))}</span></div>`).join("");
+    this.cur = { all, unit, pts };
     const first = all.find(d => d.L !== null);
-    $("chartNote").textContent = m === "learned" && any && first && pts.length && pts[0].L === null
-      ? `Groups learned are known from ${this.fmtDay(first.t, "day")}.` : m === "acc" ? "Right: solved, or had it, without showing the answer." : "";
-    if (!any) {
-      $("chartPlot").innerHTML = `<div class="cempty">Do a few puzzles and your progress shows here.</div>`;
-      $("chartVal").textContent = ""; $("chartSub").textContent = "";
+    $("chartNote").textContent = first && pts.length && pts[0].L === null
+      ? `Known from ${this.fmtDay(first.t, "day")}.` : "";
+    if (!all.some(d => d.L)) {
+      $("chartPlot").innerHTML = `<div class="cempty">Learn a group and your progress shows here.</div>`;
+      $("chartVal").innerHTML = `0<small>groups learned</small>`; $("chartSub").textContent = "";
       return;
     }
     this.draw();
     this.head(null);
   },
-  /* The number on top: for the time frame, or (pointing at it) one day or week. */
+  /* The number on top: now, with the change over the time frame; or (pointing at the line) that day's. */
   head(i) {
-    const { pts, m, unit } = this.cur, val = $("chartVal"), sub = $("chartSub");
-    const span = pts.length ? `${this.fmtDay(pts[0].t, "day")} – ${this.fmtDay(pts[pts.length - 1].last || pts[pts.length - 1].t, "day")}` : "";
+    const { pts, unit } = this.cur, val = $("chartVal"), sub = $("chartSub");
     if (i !== null && i !== undefined) {
-      const p = pts[i], v = this.value(p, m), when = this.fmtDay(p.t, unit);
-      if (m === "learned") val.innerHTML = v === null ? "–" : `${v.toLocaleString()}<small>learned</small>`;
-      else if (m === "done") val.innerHTML = `${p.n.toLocaleString()}<small>puzzle${p.n === 1 ? "" : "s"}</small>`;
-      else val.innerHTML = v === null ? "–" : `${v}%<small>right (${p.ok} of ${p.graded})</small>`;
-      sub.textContent = when;
+      const v = pts[i].L;
+      val.innerHTML = v === null ? "–" : `${v.toLocaleString()}<small>groups learned</small>`;
+      sub.textContent = this.fmtDay(pts[i].t, unit);
       return;
     }
     const range = { 7: "this week", 30: "in the last month", 91: "in the last 3 months", 365: "in the last year", 0: "in all" }[this.P().r];
-    if (m === "learned") {
-      const vs = pts.map(p => p.L).filter(v => v !== null), now = vs[vs.length - 1] || 0, from = vs[0] || 0, d = now - from;
-      val.innerHTML = `${now.toLocaleString()}<small>groups learned</small>`;
-      sub.innerHTML = vs.length > 1 ? `<span class="${d >= 0 ? "up" : "down"}">${d >= 0 ? "+" : "−"}${Math.abs(d).toLocaleString()}</span> ${range}` : "";
-    } else if (m === "done") {
-      const n = pts.reduce((a, p) => a + p.n, 0), days = Math.max(1, Math.round(((pts[pts.length - 1].last || pts[pts.length - 1].t) - pts[0].t) / DAYMS) + 1);
-      val.innerHTML = `${n.toLocaleString()}<small>puzzle${n === 1 ? "" : "s"}</small>`;
-      sub.textContent = `${range[0].toUpperCase() + range.slice(1)} · ${(n / days).toFixed(n / days < 10 ? 1 : 0)} a day`;
-    } else {
-      const ok = pts.reduce((a, p) => a + p.ok, 0), g = pts.reduce((a, p) => a + p.graded, 0);
-      val.innerHTML = g ? `${Math.round(100 * ok / g)}%<small>right</small>` : "–";
-      sub.textContent = g ? `${ok.toLocaleString()} of ${g.toLocaleString()} ${range}` : `None ${range}`;
-    }
-    if (span && sub.textContent) sub.title = span;
+    const vs = pts.map(p => p.L).filter(v => v !== null), now = vs[vs.length - 1] || 0, d = now - (vs[0] || 0);
+    val.innerHTML = `${now.toLocaleString()}<small>groups learned</small>`;
+    sub.innerHTML = vs.length > 1 ? `<span class="${d >= 0 ? "up" : "down"}">${d >= 0 ? "+" : "−"}${Math.abs(d).toLocaleString()}</span> ${range}` : "";
   },
   draw() {
-    const { pts, m, unit } = this.cur, box = $("chartPlot");
-    box.innerHTML = "";                                 // its size is the room left in the window
+    const { pts, unit } = this.cur, box = $("chartPlot");
+    box.innerHTML = "";                                  // its size is the room left in the window
     const W = Math.max(280, box.clientWidth || 600), H = Math.max(180, Math.min(W < 500 ? 360 : 460, box.clientHeight || 240));
     const padL = 8, padR = 40, padT = 10, padB = 24, iw = W - padL - padR, ih = H - padT - padB;
-    const vals = pts.map(p => this.value(p, m));
-    const known = vals.filter(v => v !== null);
-    let lo = 0, hi = Math.max(1, ...known);
-    if (m === "acc") hi = 100;
-    if (m === "learned" && known.length) { const mn = Math.min(...known); lo = Math.max(0, mn - Math.max(2, Math.round((hi - mn) * 0.15))); hi = hi + Math.max(1, Math.round((hi - lo) * 0.08)); }
-    const nice = n => { const p = Math.pow(10, Math.floor(Math.log10(Math.max(1, n)))); return [1, 2, 2.5, 5, 10].map(f => f * p).find(s => s >= n) || n; };
-    const step = nice((hi - lo) / 4) || 1;
+    const vals = pts.map(p => p.L), known = vals.filter(v => v !== null);
+    let hi = Math.max(1, ...known), lo = Math.max(0, Math.min(...known) - Math.max(2, Math.round((hi - Math.min(...known)) * 0.15)));
+    hi += Math.max(1, Math.round((hi - lo) * 0.08));
+    const nice = n => { const p = Math.pow(10, Math.floor(Math.log10(Math.max(1, n)))); return [1, 2, 2.5, 5, 10].map(f => f * p).find(x => x >= n) || n; };
+    const step = Math.max(1, nice((hi - lo) / 4));
     lo = Math.floor(lo / step) * step; hi = Math.max(lo + step, Math.ceil(hi / step) * step);
     const n = pts.length, bw = iw / n;
     const X = i => padL + (i + 0.5) * bw, Y = v => padT + ih - (v - lo) / (hi - lo) * ih;
     let g = `<g class="grid">`;
-    for (let v = lo; v <= hi + 1e-9; v += step) g += `<line x1="${padL}" x2="${padL + iw}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${W - padR + 6}" y="${Y(v) + 4}">${m === "acc" ? v + "%" : v.toLocaleString()}</text>`;
-    g += `</g>`;
-    // a few dates along the bottom
-    let xa = `<g class="xax">`;
+    for (let v = lo; v <= hi + 1e-9; v += step) g += `<line x1="${padL}" x2="${padL + iw}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${W - padR + 6}" y="${Y(v) + 4}">${v.toLocaleString()}</text>`;
+    g += `</g><g class="xax">`;
     const ticks = Math.min(n, W < 500 ? 4 : 6);
     for (let j = 0; j < ticks; j++) {
       const i = ticks === 1 ? n - 1 : Math.round(j * (n - 1) / (ticks - 1));
-      xa += `<text x="${X(i)}" y="${H - 6}" text-anchor="${j === 0 ? "start" : j === ticks - 1 ? "end" : "middle"}">${this.fmtDay(pts[i].t, "day")}</text>`;
+      g += `<text x="${X(i)}" y="${H - 6}" text-anchor="${j === 0 ? "start" : j === ticks - 1 ? "end" : "middle"}">${this.fmtDay(pts[i].t, "day")}</text>`;
     }
-    xa += `</g>`;
+    g += `</g>`;
+    // one line, from when the number is known; a dot at today's end
+    const pt = []; vals.forEach((v, i) => { if (v !== null) pt.push([X(i), Y(v)]); });
     let marks = "";
-    if (m === "done") {
-      const w = Math.max(1, Math.min(28, bw - (bw > 6 ? 2 : 0.5)));
-      pts.forEach((p, i) => {
-        if (!p.n) return;
-        const y = Y(p.n), h = padT + ih - y, r = Math.min(4, w / 2, h);
-        const x = X(i) - w / 2;
-        marks += `<path d="M${x},${padT + ih} V${y + r} q0,${-r} ${r},${-r} H${x + w - r} q${r},0 ${r},${r} V${padT + ih} Z" fill="var(--accent)"/>`;
-      });
-    } else {
-      // a line through the known points (accuracy: days with puzzles; learned: from when it's known)
-      const segs = []; let cur = [];
-      vals.forEach((v, i) => { if (v === null) { if (cur.length) segs.push(cur); cur = []; } else cur.push([X(i), Y(v)]); });
-      if (cur.length) segs.push(cur);
-      if (m === "acc") { const flat = segs.flat(); segs.length = 0; if (flat.length) segs.push(flat); }   // gaps: days off
-      for (const sg of segs) {
-        const d = sg.map(([x, y], k) => `${k ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join("");
-        if (m === "learned") marks += `<path d="${d}L${sg[sg.length - 1][0]},${padT + ih}L${sg[0][0]},${padT + ih}Z" fill="var(--accent)" opacity=".12"/>`;
-        marks += `<path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
-        if (sg.length === 1 || (m === "acc" && n <= 31)) for (const [x, y] of sg) marks += `<circle cx="${x}" cy="${y}" r="${sg.length === 1 ? 4 : 2.5}" fill="var(--accent)"/>`;
-      }
+    if (pt.length) {
+      const d = pt.map(([x, y], k) => `${k ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join("");
+      marks = `<path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`
+            + `<circle cx="${pt[pt.length - 1][0]}" cy="${pt[pt.length - 1][1]}" r="4" fill="var(--accent)"/>`;
     }
     const hover = `<g id="chartHover" style="display:none"><line y1="${padT}" y2="${padT + ih}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 3"/><circle r="5" fill="var(--accent)" stroke="var(--bg)" stroke-width="2"/></g>`;
-    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Chart">${g}${xa}${marks}${hover}<rect id="chartHit" x="${padL}" y="0" width="${iw}" height="${H}" fill="transparent"/></svg>`;
-    this.geo = { X, Y, padL, bw, n, padT, ih };
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Groups learned over time">${g}${marks}${hover}<rect id="chartHit" x="${padL}" y="0" width="${iw}" height="${H}" fill="transparent"/></svg>`;
     const hit = $("chartHit"), at = ev => {
       const r = hit.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * iw;
       return Math.max(0, Math.min(n - 1, Math.floor(x / bw)));
     };
     const show = i => {
-      const hv = $("chartHover"), v = this.value(pts[i], m);
+      const hv = $("chartHover"), v = vals[i], ln = hv.querySelector("line"), c = hv.querySelector("circle");
       hv.style.display = "";
-      hv.querySelector("line").setAttribute("x1", X(i)); hv.querySelector("line").setAttribute("x2", X(i));
-      const c = hv.querySelector("circle");
+      ln.setAttribute("x1", X(i)); ln.setAttribute("x2", X(i));
       if (v === null) c.style.display = "none"; else { c.style.display = ""; c.setAttribute("cx", X(i)); c.setAttribute("cy", Y(v)); }
       this.head(i);
     };
@@ -3165,7 +3109,6 @@ function openChart() {
   chart.render();
 }
 $("btnChartClose").addEventListener("click", () => $("dlgChart").close());
-$("chartMetric").addEventListener("click", ev => { const b = ev.target.closest("button[data-m]"); if (b) chart.setPref("m", b.dataset.m); });
 $("chartRange").addEventListener("click", ev => { const b = ev.target.closest("button[data-r]"); if (b) chart.setPref("r", +b.dataset.r); });
 window.addEventListener("resize", () => { if ($("dlgChart").open) chart.render(); });
 
@@ -3182,6 +3125,7 @@ const hist = {
     return o;
   },
   add(st, e) {
+    if (demo.on) return;                                 // the tour's moves: not kept
     st.days = st.days || {};
     st.days[today()] = (st.days[today()] || 0) + 1;      // for the streak
     // For the Chart: per device and day (so two devices on the same day add up when synced) puzzles done,
@@ -3332,6 +3276,10 @@ const dlgS = $("dlgSettings");
 function closestSpacing(mod) { return ["60", "100", "160"].reduce((a, b) => (Math.abs(b - mod) < Math.abs(a - mod) ? b : a)); }
 function openSettings() {
   if (dlgS.open || $("dlgProgress").open) return;
+  fillSettings();
+  dlgS.showModal();
+}
+function fillSettings() {
   const s = app.state.settings;
   $("optMode").value = s.mode; $("optAuto").checked = s.auto;
   $("optNew").value = s.newPerDay; $("optNewAll").checked = !!s.newUnlimited; $("optNew").disabled = !!s.newUnlimited; $("optRevMax").value = s.srs.reviewsPerDay; $("optLearnN").value = s.srs.learnN;
@@ -3341,7 +3289,6 @@ function openSettings() {
   fillRating(s.rating);
   $("optHistMax").innerHTML = HISTORY_SIZES.map(n => `<option value="${n}">${n} puzzles</option>`).join("");
   $("optHistMax").value = String(s.historyMax);
-  dlgS.showModal();
 }
 $("btnSettings").addEventListener("click", openSettings);
 /* Whole puzzles: no flashcards or main-line filter (their cruxes are all on the puzzle's own line). */
@@ -3451,6 +3398,8 @@ $("btnResetAll").addEventListener("click", () => {
 });
 dlgS.addEventListener("close", () => {
   if (app.importing) return;
+  // shown by the tour (its example's settings): nothing to apply. (The close event comes after the tour may have ended.)
+  if (dlgS.dataset.demo) { delete dlgS.dataset.demo; return; }
   const s = app.state.settings, before = JSON.stringify(s);
   const num = (id, lo, hi, old) => { const x = parseInt($(id).value, 10); return isFinite(x) ? Math.max(lo, Math.min(hi, x)) : old; };
   const modeChanged = s.mode !== $("optMode").value, practiceChanged = s.practice !== $("optPractice").value;
@@ -4226,6 +4175,7 @@ const sync = {
   /* One sync at a time: asking while one runs makes it go round once more, and waits for that. */
   run() {
     if (!this.on()) return Promise.resolve();
+    if (demo.on) { this.kick(4000); return Promise.resolve(); }   // not with the tour's example in place
     if (this.running) { this.again = true; return this.current; }
     this.running = true;
     this.current = this.cycle();
@@ -4413,19 +4363,255 @@ const UPDATES_KEY = PAGE_KEY + "updatesSeen";    // ids of the update pieces see
 /* Keyboard shortcuts are only worth mentioning where there's a keyboard: not on phones and tablets. */
 const touchOnly = () => matchMedia("(hover: none) and (pointer: coarse)").matches;
 const kb = text => (touchOnly() ? "" : text);
+/* ------------------------------------------------------------------ the tour
+   The tour runs through the app on your own first crux: the one the app gives you next (the first new group,
+   in its order, whose learning opens up a whole puzzle), what its tempting move runs into, the move itself,
+   the whole puzzles learning its group opens up, and the first of them, solved move by move. It plays every
+   move itself (a pointer shows each one). It works on a copy of your progress: nothing it does is saved,
+   synced or kept in History, and your own puzzle and progress come back as they were when it ends. */
+const demo = {
+  on: false, saved: null, pick: null, ready: null, moving: false,
+  /* The copy it works on: your own progress as it is, with nothing going on by itself. */
+  fresh() {
+    if (!this.on) return;                                // (the tour ended while a step was still under way)
+    const st = structuredClone(this.saved.state);
+    if (this.forget) delete st.groups[this.forget];      // (a group you know, shown as if new: see choose())
+    Object.assign(st.settings, { auto: false, mode: "solve", engine: false, practice: "cruxes" });
+    app.state = st;
+    Object.assign(app, { focus: null, cur: null, view: null, waiting: null, ahead: false });
+    app.version++;
+  },
+  enter() {
+    if (this.on) return;
+    store.flush();
+    stopTimers();
+    document.querySelectorAll("dialog[open]").forEach(d => d.close());
+    this.saved = { ...app };
+    this.on = true; this.forget = null;
+    // Someone who's learned groups already: the tour uses one of those (the newest), so it gives nothing away
+    // of what's to come; else the first crux the app gives you.
+    this.known = Object.values(this.saved.state.groups || {}).some(s => s && s.status === "review");
+    app.parked = null; app.progSel = null;
+    this.fresh();
+    updateCounts(); renderFocus();
+    this.ready = this.choose().catch(e => { console.error(e); this.pick = null; });
+  },
+  exit() {
+    if (!this.on) return;
+    stopTimers();
+    this.cursor(false);
+    this.closeDialogs();
+    showNotice("");
+    $("modePuzzles").classList.remove("tourpulse");
+    const s = this.saved;
+    for (const k of Object.keys(app)) if (!(k in s)) delete app[k];
+    Object.assign(app, s);
+    if (this.pick) app.tourSeen = this.pick.c.id;     // you've seen its answer: the app gives you another of its group
+    this.saved = null; this.on = false; this.pick = null;
+    app.version++;
+    renderFocus(); updateCounts();
+    if (app.booting || !app.deck) return;               // the first time: the level comes next, then the first puzzle
+    const c = app.cur;
+    if (c && !c.finished && !c.review) startPuzzle(c.group, c.c, c.whole);
+    else if (c && c.finished) nextPuzzle();
+    else resumeOrNext();
+  },
+  need(id) { return deckLoad.chunkOf && deckLoad.chunkOf.has(id) ? deckLoad.need(id) : Promise.resolve(); },
+  /* Your first crux, and the puzzles learning its group opens up. */
+  async choose() {
+    const st = app.state, learned = sig => !!st.groups[sig] && st.groups[sig].status === "review";
+    const { lo, hi } = ratingRange();
+    const pzOk = pid => { const r = app.pz.get(pid); return r !== undefined && !app.pzFailed.has(pid) && !(lo && r < lo) && !(hi && r > hi); };
+    const opens = g => (app.pzOfGroup.get(g.sig) || []).some(pid => pzOk(pid) && (app.pzSigs.get(pid) || []).every(s => s === g.sig || learned(s) || st.suspended[s]));
+    let g = null;
+    if (this.known) {
+      const mine = app.deck.groups.filter(x => learned(x.sig) && (app.pzOfGroup.get(x.sig) || []).length)
+        .sort((a, b) => (st.groups[b.sig].last || 0) - (st.groups[a.sig].last || 0));
+      g = mine.find(opens) || mine[0] || null;
+      if (g) { this.forget = g.sig; this.fresh(); }    // as if new, in the copy: learning it again shows what it opens
+    }
+    if (!g) {
+      const fresh = sched.newList();
+      g = fresh.slice(0, 400).find(opens) || fresh[0] || app.deck.groups.find(x => membersInRange(x).length) || app.deck.groups[0];
+    }
+    if (!g) return;
+    // its crux: the one the app would show; or, if that one has no tempting move, one of the group's that has
+    const ids = membersInRange(g).length ? membersInRange(g) : g.members;
+    await Promise.all(ids.slice(0, 16).map(id => this.need(id)));
+    let c = app.byId.get(sched.pickCrux(g));
+    if (!c || !(c.m && c.m.length)) c = ids.map(id => app.byId.get(id)).find(x => x && x.m && x.m.length) || c || app.byId.get(ids[0]);
+    if (!c) return;
+    // the puzzles it opens: ready once it's learned, and not before (the app's own reckoning)
+    const before = new Set(sched.readyPuzzles());
+    this.learn(g, c);
+    const after = sched.readyPuzzles(), opened = after.filter(id => !before.has(id));
+    const pid = opened[0] || after.find(id => (app.pzSigs.get(id) || []).includes(g.sig)) || null;
+    if (pid) await this.need(pid);
+    this.fresh();
+    this.pick = { known: !!this.forget, g, c, tm: (c.m || [])[0] || null, opened: opened.length, ready: after.length, P: pid ? app.pzById.get(pid) || null : null };
+  },
+  /* The copy, with the crux right first time: its group learned. */
+  learn(g, c) { if (!this.on) return; this.fresh(); sched.grade(g, c.id, true); app.version++; },
+  closeDialogs() { document.querySelectorAll("dialog[open]").forEach(d => { d.close(); d.classList.remove("demo-open"); }); },
+  open(id) {
+    if (!this.on) return;
+    this.closeDialogs();
+    const d = $(id);
+    d.classList.add("demo-open");
+    d.dataset.demo = "1";
+    if (id === "dlgProgress") renderProgress(); else if (id === "dlgHistory") renderHistory(); else if (id === "dlgSettings") {
+      const ex = app.state; app.state = this.saved.state; fillSettings(); app.state = ex;   // your settings (the copy's say "nothing by itself")
+    }
+    d.show();
+    if (id === "dlgChart") chart.render();
+    d.querySelector(".dlg").scrollTop = 0;
+  },
+  /* The crux, or (whole) the puzzle, from the start, once the opponent's move has played. */
+  async begin(whole, t) {
+    if (!this.on || t !== tour.tok) return;
+    this.closeDialogs();
+    this.cursor(false);
+    const p = this.pick;
+    if (!p) return;
+    app.state.settings.practice = whole ? "puzzles" : "cruxes";
+    updateCounts();
+    $("done").hidden = true;
+    if (whole) startPuzzle(null, wholeCrux(p.P), p.P); else startPuzzle(p.g, p.c);
+    await this.live(t);
+  },
+  async live(t) { for (let k = 0; k < 80 && !(ui.live && app.cur && !app.cur.finished); k++) { await this.wait(50); if (t !== tour.tok) return; } },
+  wait(ms) { return new Promise(r => setTimeout(r, ms)); },
+  /* The pointer: over the board, showing each move as the tour makes it. */
+  cursor(show) {
+    let el = $("tourCursor");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "tourCursor"; el.className = "tour-cursor"; el.setAttribute("aria-hidden", "true");
+      el.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30"><path d="M4 2l14 11.5-6.2.6 3.6 7.4-2.7 1.3-3.6-7.5L4 20z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+      document.body.appendChild(el);
+    }
+    el.classList.toggle("on", !!show);
+    return el;
+  },
+  async glide(el, x, y, ms) {
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.style.transition = still || !ms ? "none" : `transform ${ms}ms cubic-bezier(.4,0,.2,1)`;
+    el.style.transform = `translate(${x}px, ${y}px)`;
+    if (ms && !still) await this.wait(ms);
+  },
+  /* A move, as if you'd made it: the pointer goes to the piece, picks it up, and takes it to its square. */
+  async play(u, t) {
+    await this.live(t);
+    if (t !== tour.tok || !app.cur || app.cur.finished) return;
+    const m = moveFromUci(ui.pos, u);
+    if (!m) return;
+    this.moving = true; tour.place();
+    const el = this.cursor(true);
+    const at = sq => { const r = ui.squares[ui.cellOf(sq)].getBoundingClientRect(); return [r.left + r.width * 0.55, r.top + r.height * 0.55]; };
+    const [x1, y1] = at(m.from), [x2, y2] = at(m.to);
+    if (!el.dataset.placed) { const b = boardEl.getBoundingClientRect(); await this.glide(el, b.left + b.width / 2, b.bottom - 10, 0); el.dataset.placed = 1; await this.wait(30); }
+    await this.glide(el, x1, y1, 550);
+    if (t !== tour.tok || !app.cur || app.cur.finished) { this.moving = false; return; }
+    ui.sel = m.from; ui.render();
+    el.classList.add("press");
+    await this.wait(250);
+    const pc = ui.squares[ui.cellOf(m.from)].querySelector(".pc");
+    if (pc && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      pc.style.zIndex = 4; pc.style.transition = "transform 480ms cubic-bezier(.4,0,.2,1)";
+      pc.style.transform = `translate(${x2 - x1}px, ${y2 - y1}px)`;
+    }
+    await this.glide(el, x2, y2, 480);
+    el.classList.remove("press");
+    this.moving = false;
+    if (t !== tour.tok || !app.cur || app.cur.finished) return;
+    onUserMove(m);
+    if (app.cur && app.cur.finished) setTimeout(() => { if (t === tour.tok) this.cursor(false); }, 700);   // done: the pointer goes
+  },
+  /* Move names for the tour's words: "Nf6+", "…gxf6". */
+  san(fen, ucis) {
+    try { return positionsOf(fen, ucis).slice(1).map(x => x.label.replace(/^\d+\.\.\.\s*/, "…").replace(/^\d+\.\s*/, "")); } catch (e) { return []; }
+  },
+  side(c) { return parseFen(c.fen).w ? "White" : "Black"; },
+};
+
 const tour = {
-  open: false, i: 0, list: [], isNews: false,
+  open: false, i: 0, list: [], isNews: false, tok: 0, done: null,
+  /* The tour: your first crux and puzzle, played for you as you press Next. */
   steps: [
-    { title: "Welcome to Crux Drills", text: () => "Every chess puzzle turns on a move most players at that level miss: its <b>crux</b>. "
-        + "Here you drill just those moves, one at a time, until the ideas behind them stick." },
-    { target: ".boardwrap", title: "Play the move", text: () => cards()
-        ? "Your opponent moves first. Solve it in your head, show the answer, and say whether you had it."
-        : "Your opponent moves first; then drag or tap a piece. Right, and the next one comes at once. "
-          + "Wrong, and you see the answer, and why the tempting move fails." },
-    { target: ".modeswitch", when: () => app.pz && app.pz.size > 0, title: "Drill, then puzzles",
-      text: () => "<b>Drill</b> teaches the ideas. <b>Puzzles</b> gives you whole lichess puzzles built from the ideas you've learned." },
-    { target: ".topbtns", title: "Everything else", text: () => "<b>Progress</b>: what you've learned and your history. "
-        + "<b>Settings</b>: your level and how much to practise. <b>Help</b>: this tour again, and how it all works." }
+    { title: "Welcome to Crux Drills", next: "Show me",
+      text: () => "Every chess puzzle turns on one move most players miss: its <b>crux</b>. Crux Drills drills just those moves until the ideas stick. "
+        + `This tour runs through it on ${demo.known ? "one of <b>your own cruxes</b>" : "<b>your first real crux</b>"}, and plays every move for you: `
+        + "just press <b>Next</b>. None of it counts.",
+      enter: async t => { await demo.ready; if (t === tour.tok) await demo.begin(false, t); } },
+    { target: ".boardwrap", title: () => demo.pick && demo.pick.known ? "One of your cruxes" : "Your first crux", when: () => !!demo.pick,
+      text: () => {
+        const c = demo.pick.c, lm = c.pf && c.lm ? demo.san(c.pf, [c.lm])[0] : "";
+        return (demo.pick.known ? "From a group you've learned, so nothing's given away. " : "")
+          + (lm ? `Your opponent just played <b>${lm}</b>. ` : "") + `${demo.side(c)} to move. Most players at this level miss the best move here: that makes it a crux. `
+          + "You'd drag or tap a piece.";
+      },
+      enter: async t => { await demo.ready; demo.fresh(); await demo.begin(false, t); } },
+    { target: () => demo.moving ? ".boardwrap" : ".side", title: "The tempting move", when: () => !!(demo.pick && demo.pick.tm),
+      text: () => {
+        const p = demo.pick, s = demo.san(p.c.fen, p.tm.u);
+        return `<b>${s[0]}</b> is what most players try here, and it's wrong` + (s[1] ? `: <b>${s[1]}</b> answers it.` : ".")
+          + " A miss shows you why, and the right move. You can step through the lines with ‹ ›.";
+      },
+      enter: async t => { const u = demo.pick.tm.u[0]; demo.fresh(); await demo.begin(false, t); await demo.play(u, t); } },
+    { target: "#focusBar", title: "Drill its group", when: () => !!demo.pick,
+      text: () => `This crux is one of <b>${membersInRange(demo.pick.g).length || demo.pick.g.members.length}</b> that share its idea: its <b>group</b>. `
+        + "After a miss, <b>Drill group</b> gives you them one after another; <b>← Main drill</b> takes you back.",
+      enter: async t => { const g = demo.pick.g; demo.fresh(); demo.closeDialogs(); demo.cursor(false); startFocus(g, true); await demo.live(t); } },
+    { target: () => demo.moving ? ".boardwrap" : ".side", title: "The crux move", when: () => !!demo.pick,
+      text: () => {
+        const s = demo.san(demo.pick.c.fen, demo.pick.c.t.u.slice(0, 1))[0];
+        return `<b>${s}</b> is the move. Right first time, and its whole group counts as <b>learned</b>; the next crux would come straight away.`;
+      },
+      enter: async t => { const u = demo.pick.c.t.u[0]; demo.fresh(); await demo.begin(false, t); await demo.play(u, t); } },
+    { target: ".modeswitch", title: "Puzzles unlocked", when: () => !!(demo.pick && demo.pick.P),
+      text: () => {
+        const p = demo.pick;
+        return p.opened
+          ? `Learning that one group unlocked <b>${p.opened} whole lichess puzzle${p.opened === 1 ? "" : "s"}</b>: the count on <b>Puzzles</b>. `
+            + "A puzzle opens up once you've learned every group in it, so it only asks for ideas you know."
+          : `<b>Puzzles</b> has <b>${p.ready}</b> whole lichess puzzles ready for you: a puzzle opens up once you've learned every group in it.`;
+      },
+      enter: () => { demo.closeDialogs(); demo.cursor(false); demo.learn(demo.pick.g, demo.pick.c); app.cur = null; updateCounts();
+                     const b = $("modePuzzles"); b.classList.remove("tourpulse"); void b.offsetWidth; b.classList.add("tourpulse"); } },
+    { target: ".boardwrap", title: "The first of them", when: () => !!(demo.pick && demo.pick.P),
+      text: () => "In <b>Puzzles</b> you play every move to the end, as on lichess. The tour will play this one for you.",
+      enter: async t => { demo.learn(demo.pick.g, demo.pick.c); await demo.begin(true, t); } },
+    { target: () => demo.moving ? ".boardwrap" : ".side", title: "Solved", when: () => !!(demo.pick && demo.pick.P),
+      text: () => "Every move, played for you. The tiles show the crux groups the puzzle is built from.",
+      enter: async t => {
+        const u = demo.pick.P.u;
+        demo.learn(demo.pick.g, demo.pick.c);
+        await demo.begin(true, t);
+        for (let i = 0; i < u.length && t === tour.tok && app.cur && !app.cur.finished; i += 2) { await demo.play(u[i], t); await demo.wait(150); }
+      } },
+    { target: ".counts", title: "Your numbers",
+      text: () => "Groups <b>due</b> for a review, groups <b>learned</b>, and your <b>streak</b>: days in a row with a puzzle.",
+      enter: () => { demo.closeDialogs(); demo.cursor(false); } },
+    { target: "#dlgProgress", title: "Progress",
+      text: () => "All your groups: learned, being learned, or new. Tap one to see its cruxes or to drill it.",
+      enter: () => { demo.cursor(false); demo.open("dlgProgress"); } },
+    { target: "#dlgHistory", title: "History",
+      text: () => "Every crux and puzzle you do: where you went wrong, and buttons to look at it again, redo it, or drill its group. "
+        + "(The tour's don't count.)",
+      enter: () => demo.open("dlgHistory") },
+    { target: "#dlgChart", title: "Chart",
+      text: () => "The groups you've learned, over time: a week, a month, a year, or everything.",
+      enter: () => demo.open("dlgChart") },
+    { target: () => sync.available() ? "#rowSync" : null, title: "Anywhere", when: () => store.hosted,
+      text: () => "Your puzzles are saved on this device, so Crux Drills works <b>offline</b>: in the mountains, on a plane, anywhere."
+        + (sync.available() ? " <b>Sync</b>, here in Settings, keeps your progress the same on all your devices, with no account; "
+          + "it catches up whenever you're back online." : ""),
+      enter: () => demo.open("dlgSettings") },
+    { target: ".topbtns", title: "That's it",
+      text: () => "<b>Settings</b>: your level and how much to practise. <b>Help</b>: this tour again, and how it all works."
+        + (app.booting ? " Now, your level." : ""),
+      next: () => app.booting ? "Set my level" : "Done",
+      enter: () => demo.closeDialogs() },
   ],
   // Oldest first. Each id is shown once; add new ones at the end.
   updates: [
@@ -4436,14 +4622,14 @@ const tour = {
   ],
   applies(s) { return !s.when || s.when(); },
   /* What's been shown is kept with the progress (state.news: "tour" and each update's id), so it
-     syncs: an update seen on one device isn't shown again on another. */
-  news() { return app.state.news || (app.state.news = {}); },
+     syncs: an update seen on one device isn't shown again on another. (During the tour: your own.) */
+  news() { const st = demo.on ? demo.saved.state : app.state; return st.news || (st.news = {}); },
   seenUpdates() { return Object.keys(this.news()).filter(k => k !== "tour" && this.news()[k]); },
   markSeen(ids) {
     const n = this.news();
     let changed = false;
     ids.forEach(id => { if (!n[id]) { n[id] = 1; changed = true; } });
-    if (changed) store.save(app.state);
+    if (changed && !demo.on) store.save(app.state);
   },
   /* Once: what this browser remembered on its own before it was kept with the progress. */
   migrate() {
@@ -4453,49 +4639,66 @@ const tour = {
     else if (done === 2) n.sync = 1;                   // the tour of the version before showed sync's piece
     if (JSON.stringify(n) !== before) store.save(app.state);
   },
-  /* On opening the page: the whole tour the first time; after that, the updates not seen yet. */
+  /* On opening the page: the updates not seen yet. (The tour itself: the first time, from start(); or from Help.) */
   auto() {
-    if (!this.news().tour) return this.start();
+    if (!this.news().tour) return;
     const seen = new Set(this.seenUpdates());
     this.start(this.updates.filter(u => this.applies(u) && !seen.has(u.id)));
   },
-  /* The whole tour, or (a list of update pieces) the updates. */
+  /* The first time: the tour, then (start() goes on) the level. Done when it closes, finished or skipped. */
+  first() { return new Promise(res => { this.done = res; this.start(); if (!this.open) { this.done = null; res(); } }); },
+  /* The whole tour (with its example), or (a list of update pieces) the updates. */
   start(updates) {
     if (this.open || document.querySelector("dialog[open]")) return;
-    const list = updates ? updates : this.steps.filter(s => this.applies(s));
+    if (!updates) demo.enter();
+    const list = updates ? updates : this.steps;
     if (!list.length) return;          // nothing new that applies here (say, sync without a sync server): ask again later
     this.list = list; this.isNews = !!updates;
+    if (updates) this.list = list.filter(s => this.applies(s));
     this.open = true; this.i = 0;
     $("tour").hidden = false;
+    document.documentElement.classList.remove("firstrun");    // (the first time: nothing's on the board yet)
     this.show(0);
+    // the steps that apply (a crux with a tempting move, puzzles...) once the first crux is chosen
+    if (!updates) demo.ready.then(() => { if (this.open && !this.isNews) { this.list = this.steps.filter(s => this.applies(s)); this.show(this.i); } });
   },
-  /* skip: the updates tour's Skip - every piece of it counts as seen. */
+  /* skip: Skip (or Esc) - for the updates, every piece counts as seen. */
   close(skip) {
     if (!this.open) return;
-    this.open = false;
+    this.open = false; this.tok++;
     $("tour").hidden = true;
+    if (!this.isNews) demo.exit();                      // your own puzzles and progress back, as they were
     if (this.isNews) { if (skip) this.markSeen(this.list.map(u => u.id)); }
     // The tour covers what the updates say: a new user starts with them all seen.
     else if (!this.news().tour) this.markSeen(["tour", ...this.updates.map(u => u.id)]);
-    $("btnTour").focus({ preventScroll: true });
+    if (!app.booting) $("btnTour").focus({ preventScroll: true });
+    const done = this.done; this.done = null;
+    if (done) done();
   },
-  show(i) {
-    this.i = i;
-    const n = this.list.length, st = this.list[i], last = i === n - 1;
+  async show(i) {
+    this.i = i = Math.max(0, Math.min(i, this.list.length - 1));
+    const t = ++this.tok, n = this.list.length, st = this.list[i], last = i === n - 1;
     if (this.isNews) this.markSeen([st.id]);    // seen once shown: closing part-way keeps the rest for next time
     $("tourStep").textContent = this.isNews ? `What's new · ${i + 1} of ${n}` : `${i + 1} of ${n}`;
-    $("tourTitle").textContent = st.title;
+    $("tourTitle").textContent = typeof st.title === "function" ? st.title() : st.title;
     $("tourText").innerHTML = st.text();
     $("tourBack").hidden = i === 0;
     $("tourSkip").hidden = last;
-    $("tourSkip").textContent = this.isNews ? "Skip updates" : "Skip";
-    $("tourNext").textContent = last ? (this.isNews ? "Got it" : "Done") : i === 0 && !this.isNews ? "Show me" : "Next";
-    const el = this.target();
-    if (el) { const r = el.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({ block: "nearest" }); }
+    $("tourSkip").textContent = this.isNews ? "Skip updates" : "Skip tour";
+    const nx = typeof st.next === "function" ? st.next() : st.next;
+    $("tourNext").textContent = nx || (last ? (this.isNews ? "Got it" : "Done") : "Next");
     this.place();
     $("tourNext").focus({ preventScroll: true });
+    if (st.enter) {
+      try { await st.enter(t); } catch (e) { console.error(e); }
+      if (t !== this.tok) return;
+    }
+    const el = this.target();
+    if (el && !el.matches("dialog")) { const r = el.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({ block: "nearest" }); }
+    this.place();
+    setTimeout(() => { if (t === this.tok) this.place(); }, 350);   // after anything that moved (the board's pieces, a window)
   },
-  target() { const sel = this.list[this.i].target, el = sel && document.querySelector(sel); return el && el.offsetParent ? el : null; },
+  target() { let sel = this.list[this.i].target; if (typeof sel === "function") sel = sel(); const el = sel && document.querySelector(sel); return el && (el.offsetParent || el.matches("dialog[open]")) ? el : null; },
   /* Spotlight the target, and put the card below it, above it, beside it, or (no room) at the bottom of the screen. */
   place() {
     if (!this.open) return;
@@ -4514,6 +4717,7 @@ const tour = {
     if (vh - r.bottom - pad - gap >= ch + m) top = r.bottom + pad + gap;
     else if (r.top - pad - gap >= ch + m) top = r.top - pad - gap - ch;
     else if (vw - r.right - pad - gap >= cw + m) { left = r.right + pad + gap; top = Math.min(Math.max(m, r.top), vh - ch - m); }
+    else if (r.left - pad - gap >= cw + m) { left = r.left - pad - gap - cw; top = Math.min(Math.max(m, r.top), vh - ch - m); }
     else top = vh - ch - m;
     card.style.left = Math.min(Math.max(m, left), vw - cw - m) + "px";
     card.style.top = Math.max(m, top) + "px";
@@ -4522,7 +4726,7 @@ const tour = {
   key(ev) {
     if (!this.open) return false;
     const k = ev.key;
-    if (k === "Escape") { ev.preventDefault(); this.close(); }
+    if (k === "Escape") { ev.preventDefault(); this.close(true); }
     else if (k === "ArrowRight") { ev.preventDefault(); $("tourNext").click(); }
     else if (k === "ArrowLeft") { ev.preventDefault(); if (this.i > 0) this.show(this.i - 1); }
     else if (k !== "Tab" && k !== "Enter" && k !== " ") ev.preventDefault();
@@ -4663,9 +4867,15 @@ async function start() {
   // The first sync first (a few seconds at most): updates seen on another device then count here too.
   const firstSync = sync.on() ? Promise.race([sync.run().catch(() => {}), new Promise(r => setTimeout(r, 5000))]) : null;
   engine.on = !!app.state.settings.engine;
-  // New here: the level first, on black, so the first puzzle starts (opening move and all) once it's chosen.
-  // (With sync on, it may come from another device: asked later, if still needed.)
-  if (!sync.on() && needsLevel()) { app.booting = true; await maybeAskLevel(true); app.booting = false; }
+  // New here: the tour first (with its example: nothing of yours shows or changes behind it), then the level
+  // (once, on black), then the first puzzle, opening move and all. Skipping the tour goes straight to the level.
+  // (With sync on, the level may come from another device: asked later, if still needed.)
+  if (!sync.on() && needsLevel()) {
+    app.booting = true;
+    if (!tour.news().tour) await tour.first();
+    await maybeAskLevel(true);
+    app.booting = false;
+  }
   document.documentElement.classList.remove("firstrun");   // (the black from the first frame, if any)
   resumeOrNext();
   if (deckLoad.fetchChunk) deckLoad.pump();          // the rest of the puzzles, after the first one's
