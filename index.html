@@ -19,7 +19,7 @@ html.reveal body > :not(#tour):not(dialog) { animation: pagein .6s ease both; }
 @keyframes pagein { from { opacity: 0; } to { opacity: 1; } }
 </style>
 <title>Crux Drills</title>
-<script>window.CRUX_VERSION = {"commit": "238919a", "subject": "added several optimizations to interactive tour", "at": 1796360312, "changed": false};</script>
+<script>window.CRUX_VERSION = {"commit": "bdd2a0c", "subject": "removed graph feature as it seems like bloat", "at": 1796426692, "changed": false};</script>
 <script>window.CRUX_DECK_URL = "deck/index.json";</script>
 <script>window.CRUX_ENGINE = "engine/stockfish-19-lite-single.js";</script>
 <script>window.CRUX_FLAGS = "https://script.google.com/macros/s/AKfycby69_MJSwBs9jFqUpzoIxy5xLRyON5SGxIhfqYJm7Z7YmuBjNGBbb_KfWcZSLtvZ2e-bg/exec";</script>
@@ -296,13 +296,6 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
 @media (max-width: 640px) { .htime2 { display: inline; } }
 .hsrs .arrow { color: var(--muted); }
 .hrow .btn { padding: 5px 10px; font-size: 13px; }
-#dlgChart { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: hidden; }
-#dlgChart[open] { display: flex; flex-direction: column; }
-#dlgChart .dlghead { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 16px 0 22px; }
-#dlgChart .xbtn { padding: 6px; }
-#dlgChart .dlg { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-top: 12px; display: flex; flex-direction: column; }
-#dlgChart .dlg > * { flex-shrink: 0; }
-#dlgChart .cplot { flex: 1 1 0; min-height: 180px; }
 #dlgProgress { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: hidden; }
 #dlgProgress[open] { display: flex; flex-direction: column; }
 #dlgProgress .dlghead { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 16px 0 22px; }
@@ -321,6 +314,12 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
 .tour-cursor { position: fixed; left: 0; top: 0; z-index: 120; pointer-events: none; opacity: 0; transition: opacity .2s;
                filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
 .tour-cursor.on { opacity: 1; }
+/* what the pointer is about to press */
+.tour-ring { position: fixed; z-index: 119; pointer-events: none; border: 3px solid var(--accent); border-radius: 8px; opacity: 0;
+  box-shadow: 0 0 0 4px rgba(77,159,255,.25); }
+.tour-ring.on { animation: tourring .55s ease-out forwards; }
+@keyframes tourring { 0% { opacity: 0; transform: scale(1.35); } 100% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .tour-ring.on { animation: none; opacity: 1; } }
 .tour-cursor svg { display: block; transform-origin: 4px 2px; transition: transform .15s; }
 .tour-cursor.press svg { transform: scale(.82); }
 .tour-cursor.finger .tip { display: block; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%;
@@ -328,7 +327,7 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
 .tour-cursor.finger.press .tip { transform: scale(.8); background: rgba(255,255,255,.75); }
 #modePuzzles.tourpulse .badge, #modePuzzles.tourpulse #pzReadyN { animation: tourpulse 1.4s ease-in-out 3; }
 @keyframes tourpulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(59,140,255,0); } 50% { transform: scale(1.22); box-shadow: 0 0 0 7px rgba(59,140,255,.28); } }
-/* The tour's windows (Progress, History, Chart): shown under the tour, at the top, leaving room for its card */
+/* The tour's windows (Progress, History): shown under the tour, at the top, leaving room for its card */
 dialog.demo-open { position: fixed; z-index: 90; inset: 12px 0 auto 0; margin: 0 auto; height: min(600px, calc(100dvh - 250px)) !important; }
 .tour-spot { position: fixed; border-radius: 8px; box-shadow: 0 0 0 200vmax rgba(0,0,0,.72); outline: 2px solid var(--accent);
              transition: left .5s var(--ease), top .5s var(--ease), width .5s var(--ease), height .5s var(--ease), outline-color .3s; pointer-events: none; }
@@ -347,6 +346,11 @@ dialog.demo-open[open] { animation: tourdlg .38s cubic-bezier(.2,.7,.2,1); }
 .tour-card { position: fixed; width: min(340px, calc(100vw - 24px)); background: var(--panel); border: 1px solid var(--line);
              border-radius: 12px; padding: 16px 18px; box-shadow: 0 12px 40px rgba(0,0,0,.6); }
 .tour-step { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+/* on the board's empty ranks: as compact as it can be, to stay within them */
+.tour-card.onboard { padding: 12px 14px; }
+.tour-card.onboard h3 { font-size: 19px; margin: 2px 0 4px; }
+.tour-card.onboard p { margin-bottom: 10px; font-size: 13.5px; line-height: 1.4; }
+.tour-card.onbig p { font-size: 15px; }
 .tour-card h3 { margin: 4px 0 6px; font: 700 22px/1.1 var(--font-display); text-transform: uppercase; }
 .tour-card p { margin: 0 0 14px; color: var(--muted); font-size: 14px; line-height: 1.45; }
 .tour-card p b { color: var(--ink); font-weight: 600; }
@@ -427,9 +431,7 @@ dialog.demo-open[open] { animation: tourdlg .38s cubic-bezier(.2,.7,.2,1); }
   .top .btn.ib { padding: 7px; }
   .top .lbl { display: none; }
   .notice { margin: 8px 8px 0; font-size: 13px; padding: 6px 10px; }
-  #dlgProgress, #dlgHistory, #dlgChart { width: calc(100vw - 16px); max-width: none; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
-  #dlgChart .dlghead { padding: 12px 10px 0 14px; }
-  #dlgChart .dlg { padding: 10px 14px 14px; gap: 10px; }
+  #dlgProgress, #dlgHistory { width: calc(100vw - 16px); max-width: none; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
   #dlgHistory .dlghead { padding: 12px 10px 0 14px; }
   #dlgHistory .dlghead h2 { font-size: 21px; }
   #dlgHistory .dlg { padding: 8px 14px 14px; }
@@ -539,28 +541,7 @@ details.more > summary:hover { color: var(--ink); }
        padding: 8px 14px; border-radius: 7px; cursor: pointer; }
 .tab:hover { color: var(--ink); }
 .tab.on { background: var(--accent); color: #00142b; cursor: default; }
-/* Chart tab */
-.chartdlg { gap: 12px; }
-.chartctl { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 12px; flex-wrap: wrap; }
-.seg { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: #0b0c0f; }
-.seg button { border: 0; background: none; color: var(--muted); font: 600 13px/1 var(--font-body); padding: 7px 10px; border-radius: 6px; cursor: pointer; }
-.seg button:hover { color: var(--ink); }
-.seg button.on { background: #262b36; color: var(--ink); }
-.chead { min-height: 52px; }
-.cval { font: 700 30px/1.1 var(--font-display); color: var(--ink); font-variant-numeric: tabular-nums; }
-.cval small { font: 600 14px var(--font-body); color: var(--muted); margin-left: 6px; }
-.csub { font-size: 13px; color: var(--muted); margin-top: 3px; font-variant-numeric: tabular-nums; }
-.csub .up { color: var(--good); font-weight: 700; } .csub .down { color: var(--bad); font-weight: 700; }
-.cplot { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.cplot svg { display: block; width: 100%; overflow: visible; }
-.cplot .grid line { stroke: var(--line); stroke-width: 1; }
-.cplot .grid text, .cplot .xax text { fill: var(--muted); font: 11px var(--font-body); font-variant-numeric: tabular-nums; }
-.cplot .cempty { padding: 50px 10px; text-align: center; color: var(--muted); font-size: 14px; border: 1px dashed var(--line); border-radius: 10px; }
-@media (max-width: 640px) {
-  .seg button { padding: 7px 8px; }
-  .cval { font-size: 26px; }
-}
-#dlgProgress, #dlgHistory, #dlgChart { height: min(760px, calc(100vh - 16px)); height: min(760px, calc(100dvh - 16px)); }
+#dlgProgress, #dlgHistory { height: min(760px, calc(100vh - 16px)); height: min(760px, calc(100dvh - 16px)); }
 
 @media (max-width: 899px) {
   /* phones: header, board, then the panel in what's left; the board gives way on short screens */
@@ -713,12 +694,12 @@ details.more > summary:hover { color: var(--ink); }
   <form class="dlg" method="dialog">
     <h2>Settings</h2>
     <div class="opt"><label>Your level<small id="levelText"></small></label><button class="btn" type="button" id="btnLevel">Change</button></div>
-    <div class="opt" id="rowAuto"><label for="optAuto">Straight on to the next<small>After a right answer.</small></label><input class="switch" type="checkbox" id="optAuto"></div>
-    <div class="opt"><label for="optNewAll">No limit on new groups<small>Each comes back a few days later.</small></label><input class="switch" type="checkbox" id="optNewAll"></div>
-    <div class="opt" id="rowNew"><label for="optNew" id="lblNew">New groups per day</label><input type="number" id="optNew" min="0" max="500" step="1"></div>
-    <div class="opt"><label for="optRevMax">Reviews per day<small>Learned groups coming back. 0 = no limit.</small></label><input type="number" id="optRevMax" min="0" max="9999" step="1"></div>
     <div class="opt" id="rowSync" hidden><label>Sync between devices<small id="syncSummary">Off</small></label>
       <button class="btn" type="button" id="btnSyncOpen">Set up</button></div>
+    <div class="opt"><label for="optNewAll">No limit on new groups<small>Each comes back a few days later.</small></label><input class="switch" type="checkbox" id="optNewAll"></div>
+    <div class="opt" id="rowNew"><label for="optNew" id="lblNew">New groups per day</label><input type="number" id="optNew" min="0" max="500" step="1"></div>
+    <div class="opt"><label for="optRevAll">No limit on reviews<small>Every learned group comes back when it's due, before new ones.</small></label><input class="switch" type="checkbox" id="optRevAll"></div>
+    <div class="opt" id="rowRev"><label for="optRevMax">Reviews per day<small>Learned groups coming back, between new ones.</small></label><input type="number" id="optRevMax" min="1" max="9999" step="1"></div>
         <details class="more"><summary>More settings</summary>
     <div class="opt" id="rowRating"><label>Rating range<small id="ratingInfo"></small></label><b class="rval" id="ratingVal"></b>
       <div class="dual" id="ratingSlider">
@@ -729,6 +710,7 @@ details.more > summary:hover { color: var(--ink); }
       <div class="dticks"><span style="--f:0">400</span><span style="--f:.2759">1200</span><span style="--f:.5517">2000</span><span style="--f:.8276">2800</span><span style="--f:1">3300+</span></div></div>
     <div class="opt" id="rowMode"><label for="optMode">How you drill<small>Flashcards: solve it in your head, then say if you had it.</small></label>
       <select id="optMode"><option value="play">Play the moves</option><option value="cards">Flashcards</option></select></div>
+    <div class="opt" id="rowAuto"><label for="optAuto">Straight on to the next<small>After a right answer.</small></label><input class="switch" type="checkbox" id="optAuto"></div>
     <div class="opt"><label for="optLearnN">Solves to learn a missed group</label><input type="number" id="optLearnN" min="1" max="6" step="1"></div>
     <div class="opt"><label for="optSpacing">Time between reviews<small>Applies to every group from its next review.</small></label>
       <select id="optSpacing"><option value="60">Shorter</option><option value="100">Normal</option><option value="160">Longer</option></select></div>
@@ -772,7 +754,7 @@ details.more > summary:hover { color: var(--ink); }
     <p><b>Groups.</b> Cruxes that teach the same idea are grouped, so you learn the idea rather than one position.</p>
     <p><b>Learning.</b> Get a group's crux right the first time and the group is learned. Miss it and more of its cruxes come back,
       minutes apart, until it sticks.</p>
-    <p><b>Reviews.</b> Learned groups return at growing intervals (days, then weeks, then months), a few each day.</p>
+    <p><b>Reviews.</b> Learned groups return at growing intervals (days, then weeks, then months), just before you'd forget them. Due reviews come before new groups, with no daily limit (you can set one in Settings).</p>
     <p><b>Puzzles.</b> Once you've learned every group in a lichess puzzle, it appears under <b>Puzzles</b>, to use the ideas together.</p>
     <p><b>Your level.</b> Each crux is rated by how hard it is. You drill the ones a little above your level (Settings).</p>
     <p id="helpFlag" hidden><b>Beta: flag a group.</b> Drilling one group and its cruxes don't share one idea?
@@ -780,34 +762,21 @@ details.more > summary:hover { color: var(--ink); }
     <p><b>Your progress</b> is kept on this device, works offline, and can sync between devices (Settings).</p>
     <h3 class="kbdonly">Keyboard</h3>
     <p class="keylist kbdonly"><kbd>A</kbd> show answer · <kbd>Enter</kbd> next · <kbd>←</kbd><kbd>→</kbd> step through ·
-      <kbd>M</kbd> drill / puzzles · <kbd>G</kbd> drill its group · <kbd>P</kbd> progress · <kbd>H</kbd> history · <kbd>C</kbd> chart ·
+      <kbd>M</kbd> drill / puzzles · <kbd>G</kbd> drill its group · <kbd>P</kbd> progress · <kbd>H</kbd> history  ·
       <kbd>S</kbd> settings · <kbd>E</kbd> Stockfish · <kbd>?</kbd> help</p>
   </div>
 </dialog>
 
 <dialog id="dlgHistory" class="wide">
-  <div class="dlghead"><div class="tabs" role="tablist"><button type="button" class="tab" id="tabToProgress">Progress</button><button type="button" class="tab on">History</button><button type="button" class="tab" data-tochart>Chart</button></div>
+  <div class="dlghead"><div class="tabs" role="tablist"><button type="button" class="tab" id="tabToProgress">Progress</button><button type="button" class="tab on">History</button></div>
     <button class="btn ib xbtn" type="button" id="btnHistClose" title="Close (Esc)" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
   <div class="dlg">
     <p class="hint" id="histInfo"></p>
     <div class="hist" id="histList"></div>
   </div>
 </dialog>
-<dialog id="dlgChart" class="wide">
-  <div class="dlghead"><div class="tabs" role="tablist"><button type="button" class="tab" data-tab="progress">Progress</button><button type="button" class="tab" data-tab="history">History</button><button type="button" class="tab on">Chart</button></div>
-    <button class="btn ib xbtn" type="button" id="btnChartClose" title="Close (Esc)" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
-  <div class="dlg chartdlg">
-    <div class="chartctl">
-      <div class="chead"><div class="cval" id="chartVal"></div><div class="csub" id="chartSub"></div></div>
-      <div class="seg" id="chartRange" role="group" aria-label="Time frame">
-        <button type="button" data-r="7">1W</button><button type="button" data-r="30">1M</button><button type="button" data-r="91">3M</button><button type="button" data-r="365">1Y</button><button type="button" data-r="0">All</button></div>
-    </div>
-    <div class="cplot" id="chartPlot"></div>
-    <p class="hint" id="chartNote"></p>
-  </div>
-</dialog>
 <dialog id="dlgProgress" class="wide">
-  <div class="dlghead"><div class="tabs" role="tablist"><button type="button" class="tab on">Progress</button><button type="button" class="tab" id="tabToHistory">History</button><button type="button" class="tab" data-tochart>Chart</button></div>
+  <div class="dlghead"><div class="tabs" role="tablist"><button type="button" class="tab on">Progress</button><button type="button" class="tab" id="tabToHistory">History</button></div>
     <button class="btn ib xbtn" type="button" id="btnProgClose" title="Close (Esc)" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
   <div class="dlg">
     <p id="progSummary"></p>
@@ -1198,6 +1167,7 @@ function buildDeck(groupsJson, cruxLines, name) {
  * Whichever copy is newer wins when the page opens.
  */
 const PAGE_KEY = "cruxdrills:" + decodeURIComponent(location.pathname.replace(/[^/]*$/, ""));
+try { localStorage.removeItem(PAGE_KEY + "chart"); localStorage.removeItem(PAGE_KEY + "dev"); } catch (e) {}   // (the Chart's, gone)
 const lsGet = k => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 const PROGRESS_FILE = "progress.js";
@@ -1218,7 +1188,7 @@ const idb = {
 };
 
 const DEFAULT_SRS = {
-  reviewsPerDay: 10,       // 0 = no limit; a few a day, so drilling stays mostly new tactics
+  reviewsPerDay: 10,       // with "No limit on reviews" off: 0 = no limit
   newRatio: 2,             // new groups first: one due review after every this many new groups
   newOrder: "biggest",     // "biggest", "random", "smallest"
   reviewOrder: "due",      // "due", "weakest", "random"
@@ -1238,7 +1208,7 @@ const DEFAULT_SRS = {
 };
 /* Settings you can change: how you solve, auto-next, and four schedule knobs. The rest of DEFAULT_SRS is fixed. */
 const HISTORY_SIZES = [25, 50, 100, 250, 500, 1000];
-const DEFAULT_SETTINGS = { v: 7, historyMax: 100, practice: "cruxes", mode: "play", auto: true, engine: false, newPerDay: 100, newUnlimited: true, rating: { lo: 600, hi: 3000 }, srs: { ...DEFAULT_SRS } };
+const DEFAULT_SETTINGS = { v: 8, historyMax: 100, practice: "cruxes", mode: "play", auto: true, engine: false, newPerDay: 100, newUnlimited: true, revUnlimited: true, rating: { lo: 600, hi: 3000 }, srs: { ...DEFAULT_SRS } };
 function normalizeSettings(st) {
   const old = st.settings || {}, srs = old.srs || {};
   const pick = (k, d) => (typeof srs[k] === "number" && isFinite(srs[k]) ? srs[k] : d);
@@ -1251,7 +1221,7 @@ function normalizeSettings(st) {
   // v4 (drills first): everyone starts on drilling cruxes, going straight on to the next.
   const v4 = (old.v || 0) < 4;
   st.settings = {
-    v: 7,
+    v: 8,
     // What you practise: drill cruxes (one move each), or puzzles (whole lichess puzzles whose crux groups you've learned)
     practice: !v4 && old.practice === "puzzles" ? "puzzles" : "cruxes",
     mode: old.mode === "cards" ? "cards" : "play",
@@ -1263,6 +1233,9 @@ function normalizeSettings(st) {
     levelAsked: !!old.levelAsked,
     // No limit on new groups a day: the default from v6 (everyone moves to it once; the number stays for turning it off)
     newUnlimited: (old.v || 0) < 6 ? true : !!old.newUnlimited,
+    // No limit on reviews: every learned group comes back when it's due, before new groups. The default from v8
+    // (everyone moves to it once; the daily number stays for turning it off)
+    revUnlimited: (old.v || 0) < 8 ? true : !!old.revUnlimited,
     historyMax: HISTORY_SIZES.includes(+old.historyMax) ? +old.historyMax : 100,   // puzzles kept in History
     // Ratings to practise: 0 = no limit on that side.
     // (before v3 there was no rating setting: everyone starts from the default range)
@@ -1278,7 +1251,7 @@ function normalizeSettings(st) {
   st.news = st.news && typeof st.news === "object" ? st.news : {};   // tour and update pieces seen (synced)
   st.history = st.history && typeof st.history === "object" ? st.history : {};   // puzzles done, by entry id (synced)
   st.puzzles = st.puzzles && typeof st.puzzles === "object" ? st.puzzles : {};   // whole puzzles done (synced)
-  st.stats = st.stats && typeof st.stats === "object" ? st.stats : {};   // by device and day: done, right, learned (synced; the Chart)
+  delete st.stats;                                                   // (the Chart's daily numbers: gone, with the Chart)
   if (!st.days || typeof st.days !== "object") {                   // puzzles done by day, for the streak (synced)
     st.days = {};
     for (const e of Object.values(st.history)) { const k = dayKey(new Date(e.t)); st.days[k] = (st.days[k] || 0) + 1; }
@@ -1554,7 +1527,7 @@ const sched = {
     if (order === "weakest") return list.sort((a, b) => this.gs(a.sig).interval - this.gs(b.sig).interval || this.gs(a.sig).due - this.gs(b.sig).due);
     return list.sort((a, b) => this.gs(a.sig).due - this.gs(b.sig).due);
   },
-  reviewsLeft() { const m = this.P().reviewsPerDay; return m > 0 ? Math.max(0, m - this.daily().reviews - sync.othersToday().reviews) : Infinity; },
+  reviewsLeft() { if (app.state.settings.revUnlimited) return Infinity; const m = this.P().reviewsPerDay; return m > 0 ? Math.max(0, m - this.daily().reviews - sync.othersToday().reviews) : Infinity; },
   dueList(now) { return this.stepsDue(now).concat(this.reviewsDue(now).slice(0, this.reviewsLeft())); },
   newList() {
     const list = app.deck.groups.filter(g => !this.gs(g.sig) && this.active(g));
@@ -1582,10 +1555,12 @@ const sched = {
     const steps = this.stepsDue(now), reviews = this.reviewsDue(now).slice(0, this.reviewsLeft());
     const fresh = this.counts(now).newLeft > 0 ? this.newList() : [];
     const d = this.daily();
-    // Practice you're in the middle of first; then new groups, with one due review after every newRatio of them,
-    // so you keep covering new ground and due reviews still get done.
+    // Practice you're in the middle of first. With no limit on reviews, every due review comes next, then new groups
+    // (spaced repetition as it's meant to be: nothing learned is left to fade). With a daily limit, new groups
+    // come first, with one due review after every newRatio of them.
     let g = steps[0] || null;
-    if (!g && fresh.length && reviews.length) g = (d.sinceReview || 0) >= this.P().newRatio ? reviews[0] : fresh[0];
+    if (!g && fresh.length && reviews.length)
+      g = app.state.settings.revUnlimited || (d.sinceReview || 0) >= this.P().newRatio ? reviews[0] : fresh[0];
     if (!g) g = fresh[0] || reviews[0] || null;
     if (!g) g = this.soon(now, ahead);
     if (!g) return null;
@@ -2114,9 +2089,9 @@ function updateCounts() {
   const engKey = (engine.available() ? " · <kbd>E</kbd> Stockfish" : "") + (app.focus ? ` · <kbd>G</kbd> ${drill ? "main drill" : "another with the group"}` : "")
     + (!app.focus && missedGroup() ? " · <kbd>G</kbd> drill its group" : "");
   $("keys").innerHTML = cards()
-    ? "<span><kbd>A</kbd> show answer · <kbd>Y</kbd> had it · <kbd>N</kbd> missed it · <kbd>←</kbd><kbd>→</kbd> step</span><span><kbd>H</kbd> history · <kbd>P</kbd> progress · <kbd>C</kbd> chart · <kbd>S</kbd> settings" + engKey + "</span>"
+    ? "<span><kbd>A</kbd> show answer · <kbd>Y</kbd> had it · <kbd>N</kbd> missed it · <kbd>←</kbd><kbd>→</kbd> step</span><span><kbd>H</kbd> history · <kbd>P</kbd> progress · <kbd>S</kbd> settings" + engKey + "</span>"
     : `<span><kbd>A</kbd> show answer · <kbd>Enter</kbd> ${drill ? "next crux" : app.focus ? "back to regular" : "next"} · <kbd>←</kbd><kbd>→</kbd> step</span>`
-    + "<span><kbd>H</kbd> history · <kbd>P</kbd> progress · <kbd>C</kbd> chart · <kbd>S</kbd> settings" + engKey + "</span>";
+    + "<span><kbd>H</kbd> history · <kbd>P</kbd> progress · <kbd>S</kbd> settings" + engKey + "</span>";
 }
 function setVerdict(cls, title, text) {
   $("prompt").textContent = title; $("prompt").className = "prompt v " + cls;
@@ -2223,10 +2198,6 @@ $("btnHelpClose").addEventListener("click", () => $("dlgHelp").close());
 $("btnHelpTour").addEventListener("click", () => { $("dlgHelp").close(); tour.start(); });
 /* ---- Progress and History: two tabs of one window */
 $("tabToHistory").addEventListener("click", () => { $("dlgProgress").close(); openHistory(); });
-document.querySelectorAll("[data-tochart]").forEach(b => b.addEventListener("click", () => { b.closest("dialog").close(); openChart(); }));
-document.querySelectorAll("#dlgChart [data-tab]").forEach(b => b.addEventListener("click", () => {
-  $("dlgChart").close(); b.dataset.tab === "history" ? openHistory() : openProgress();
-}));
 $("tabToProgress").addEventListener("click", () => { $("dlgHistory").close(); openProgress(); });
 /* Drill or Puzzles: switch at once (whatever's on the board is left as it is: nothing is graded). */
 /* Switching away from a crux or puzzle you haven't touched (no move, no answer shown) keeps it for that side:
@@ -2338,6 +2309,7 @@ function stopTimers() {
   clearTimeout(app.doneTimer); clearTimeout(app.timer); clearTimeout(app.playTimer); clearTimeout(app.introTimer); app.timer = app.playTimer = app.introTimer = null;
   $("btnNext").textContent = app.focus && app.focus.drill || (app.cur && !app.cur.whole) ? "Next crux" : "Next puzzle"; }
 function nextPuzzle() {
+  if (demo.on && demo.next) { const id = demo.next; demo.next = null; stopTimers(); endFocus(); $("done").hidden = true; startPuzzle(app.groupOf.get(id), app.byId.get(id)); return; }
   stopTimers();
   const nx = sched.next(Date.now(), app.ahead);
   updateCounts();
@@ -2837,7 +2809,7 @@ function showAbout(cur) {
   const state = !s ? "new group" : s.status === "learning" ? "learning" : s.status === "relearn" ? "relearning" : "learned";
   const themes = c.th.filter(t => !/^(short|long|veryLong|middlegame|endgame|opening|master|crushing|advantage|mate|oneMove)$/.test(t));
   el.innerHTML = `<a href="#" id="lnkGroup">Group ${cur.group.num + 1}</a><span>${state}</span>`
-    + `<a href="https://lichess.org/training/${encodeURIComponent(c.pz)}" target="_blank" rel="noopener">lichess ${escapeHtml(c.pz)}</a>`
+    + (c.example ? "<span>an example for the tour</span>" : `<a href="https://lichess.org/training/${encodeURIComponent(c.pz)}" target="_blank" rel="noopener">lichess ${escapeHtml(c.pz)}</a>`)
     + `<span title="${c.pr !== undefined ? "The crux's own rating (from Maia); its lichess puzzle is rated " + c.pr : "The lichess puzzle's rating (this crux has no rating of its own yet)"}">`
     + `${c.pr !== undefined ? `crux rating ${c.r} · puzzle ${c.pr}` : `puzzle rating ${c.r}`}</span>${themes.length ? `<span>${escapeHtml(themes.join(", "))}</span>` : ""}`;
   $("lnkGroup").addEventListener("click", ev => { ev.preventDefault(); openProgress(cur.group); });
@@ -2865,8 +2837,13 @@ function viewAt(line, i) {
   if (!cur || !cur.finished) return;
   const ps = lineOf(line);
   if (!ps || !ps[i]) return;
+  const was = app.view;
   app.view = { line, i };
   ui.live = true;                                     // after the puzzle, any move explores
+  const slide = demo.on && was && was.line === line && was.i === i - 1 && ps[i].last && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const mv = slide && legalMoves(ps[i - 1].pos).find(m => m.from === ps[i].last[0] && m.to === ps[i].last[1]);
+  if (mv) ui.slide(mv, ps[i].pos, ps[i].last, () => { if (app.view && app.view.line === line && app.view.i === i) viewAt(line, i); }, 420);
+  if (mv) return;
   ui.set(ps[i].pos, ps[i].last);
   // Arrows: the next move of this line (with Stockfish on, its best moves instead); where you
   // went wrong, also the move you played.
@@ -2952,189 +2929,11 @@ document.addEventListener("keydown", ev => {
   else if (lower === "n") judge(false);
   else if (lower === "p") openProgress();
   else if (lower === "h") openHistory();
-  else if (lower === "c") openChart();
   else if (lower === "m" && !$("modeSwitch").hidden) setPractice(wholeMode() ? "cruxes" : "puzzles");
   else if (lower === "g" && !$("focusRow").hidden) secondaryNext();
   else if (lower === "e" && !$("engineBox").hidden) setEngine(!engine.on);
 });
 
-/* ------------------------------------------------------------------ chart */
-/* Groups learned over time, like a stock chart: over a week, a month, three months, a year or everything.
-   Drag across it (or hover) to read a day. From st.stats (per device and day; synced: each day's last count),
-   and before that, walking back from today's count through the history's groups learned and lost. */
-function statsDevice() {
-  let d = lsGet(PAGE_KEY + "dev");
-  if (!d) { d = Math.random().toString(36).slice(2, 8); lsSet(PAGE_KEY + "dev", d); }
-  return d;
-}
-function learnedCount() {
-  if (!app.deck) return 0;
-  let n = 0;
-  for (const g of app.deck.groups) { const s = app.state.groups[g.sig]; if (s && s.status === "review") n++; }
-  return n;
-}
-const DAYMS = 86400000;
-function dayStart(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
-function keyOfDay(t) { return dayKey(new Date(t)); }
-const chart = {
-  pref: null,
-  P() { return this.pref || (this.pref = Object.assign({ r: 30 }, lsGet(PAGE_KEY + "chart") || {})); },
-  setPref(k, v) { this.P()[k] = v; lsSet(PAGE_KEY + "chart", this.P()); this.render(); },
-  /* Every day from the first with anything to today: {t, k, L} (L: groups learned at the day's end, or null). */
-  days() {
-    const st = app.state, by = new Map(), get = k => by.get(k) || (by.set(k, { L: null, Lt: 0 }), by.get(k));
-    for (const [k, v] of Object.entries(st.stats || {})) {
-      const x = get(k.slice(k.indexOf("|") + 1));
-      if (typeof v.L === "number" && (v.t || 0) >= x.Lt) { x.L = v.L; x.Lt = v.t || 0; }
-    }
-    for (const day of Object.keys(st.days || {})) get(day);
-    // before the numbers were kept: from today's count, back through the history's changes
-    const H = Object.values(st.history || {}).filter(e => e && e.t).sort((a, b) => a.t - b.t);
-    const isL = o => !!o && o.st === "review";
-    const delta = e => e.p ? (e.gs || []).reduce((d, r) => d + (isL(r.a) - isL(r.b)), 0) : (e.b || e.a ? isL(e.a) - isL(e.b) : 0);
-    const back = new Map();
-    let L = learnedCount();
-    for (let i = H.length - 1; i >= 0; i--) {
-      const k = keyOfDay(H[i].t);
-      get(k);
-      if (!back.has(k)) back.set(k, L);                  // the day's end: after its last entry
-      L -= delta(H[i]);
-    }
-    const keys = [...by.keys()];
-    if (!keys.length) return [];
-    const parse = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d).getTime(); };
-    const end = dayStart(Date.now()), out = [];
-    let lastL = null;
-    for (let t = dayStart(Math.min(...keys.map(parse))); t <= end; t = dayStart(t + DAYMS * 1.5)) {
-      const k = keyOfDay(t), x = by.get(k) || {};
-      let v = typeof x.L === "number" ? x.L : back.has(k) ? back.get(k) : null;
-      if (v === null) v = lastL;                         // nothing happened: as the day before
-      if (v !== null) lastL = v;
-      out.push({ t, k, L: v });
-    }
-    out[out.length - 1].L = learnedCount();              // today: as it is now
-    return out;
-  },
-  /* The time frame's points: days, or (over more than four months) weeks. */
-  points(all) {
-    const r = +this.P().r, end = dayStart(Date.now());
-    const from = r ? end - (r - 1) * DAYMS : (all.length ? all[0].t : end);
-    let days = all.filter(d => d.t >= from);
-    if (r) {                                             // the whole time frame, so 1W is always a week
-      const have = new Set(days.map(d => d.k)), pad = [];
-      for (let t = from; t <= end; t = dayStart(t + DAYMS * 1.5)) if (!have.has(keyOfDay(t))) pad.push({ t, k: keyOfDay(t), L: null });
-      if (pad.length) days = [...pad, ...days].sort((a, b) => a.t - b.t);
-    }
-    if (days.length <= 120) return { unit: "day", pts: days };
-    const weeks = [];
-    for (const d of days) {
-      const w = weeks[weeks.length - 1];
-      if (!w || d.t - w.t >= 7 * DAYMS) weeks.push({ t: d.t, L: d.L, last: d.t });
-      else { if (d.L !== null) w.L = d.L; w.last = d.t; }
-    }
-    return { unit: "week", pts: weeks };
-  },
-  fmtDay(t, unit) {
-    const d = new Date(t), o = { month: "short", day: "numeric" };
-    if (d.getFullYear() !== new Date().getFullYear()) o.year = "numeric";
-    const a = d.toLocaleDateString(undefined, o);
-    return unit === "week" ? `Week of ${a}` : a;
-  },
-  render() {
-    if (!$("dlgChart").open) return;
-    const r = this.P().r;
-    document.querySelectorAll("#chartRange button").forEach(b => b.classList.toggle("on", +b.dataset.r === +r));
-    const all = this.days(), { unit, pts } = this.points(all);
-    this.cur = { all, unit, pts };
-    const first = all.find(d => d.L !== null);
-    $("chartNote").textContent = !demo.on && first && pts.length && pts[0].L === null
-      ? `Known from ${this.fmtDay(first.t, "day")}.` : "";
-    if (!all.some(d => d.L)) {
-      $("chartPlot").innerHTML = `<div class="cempty">Learn a group and your progress shows here.</div>`;
-      $("chartVal").innerHTML = `0<small>groups learned</small>`; $("chartSub").textContent = "";
-      return;
-    }
-    this.draw();
-    this.head(null);
-  },
-  /* The number on top: now, with the change over the time frame; or (pointing at the line) that day's. */
-  head(i) {
-    const { pts, unit } = this.cur, val = $("chartVal"), sub = $("chartSub");
-    if (i !== null && i !== undefined) {
-      const v = pts[i].L;
-      val.innerHTML = v === null ? "–" : `${v.toLocaleString()}<small>groups learned</small>`;
-      sub.textContent = this.fmtDay(pts[i].t, unit);
-      return;
-    }
-    const range = { 7: "this week", 30: "in the last month", 91: "in the last 3 months", 365: "in the last year", 0: "in all" }[this.P().r];
-    const vs = pts.map(p => p.L).filter(v => v !== null), now = vs[vs.length - 1] || 0, d = now - (vs[0] || 0);
-    val.innerHTML = `${now.toLocaleString()}<small>groups learned</small>`;
-    sub.innerHTML = vs.length > 1 ? `<span class="${d >= 0 ? "up" : "down"}">${d >= 0 ? "+" : "−"}${Math.abs(d).toLocaleString()}</span> ${range}` : "";
-  },
-  draw() {
-    const { pts, unit } = this.cur, box = $("chartPlot");
-    box.innerHTML = "";                                  // its size is the room left in the window
-    const W = Math.max(280, box.clientWidth || 600), H = Math.max(180, Math.min(W < 500 ? 360 : 460, box.clientHeight || 240));
-    const padL = 8, padR = 40, padT = 10, padB = 24, iw = W - padL - padR, ih = H - padT - padB;
-    const vals = pts.map(p => p.L), known = vals.filter(v => v !== null);
-    let hi = Math.max(1, ...known), lo = Math.max(0, Math.min(...known) - Math.max(2, Math.round((hi - Math.min(...known)) * 0.15)));
-    hi += Math.max(1, Math.round((hi - lo) * 0.08));
-    const nice = n => { const p = Math.pow(10, Math.floor(Math.log10(Math.max(1, n)))); return [1, 2, 2.5, 5, 10].map(f => f * p).find(x => x >= n) || n; };
-    const step = Math.max(1, nice((hi - lo) / 4));
-    lo = Math.floor(lo / step) * step; hi = Math.max(lo + step, Math.ceil(hi / step) * step);
-    const n = pts.length, bw = iw / n;
-    const X = i => padL + (i + 0.5) * bw, Y = v => padT + ih - (v - lo) / (hi - lo) * ih;
-    let g = `<g class="grid">`;
-    for (let v = lo; v <= hi + 1e-9; v += step) g += `<line x1="${padL}" x2="${padL + iw}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${W - padR + 6}" y="${Y(v) + 4}">${v.toLocaleString()}</text>`;
-    g += `</g><g class="xax">`;
-    const ticks = Math.min(n, W < 500 ? 4 : 6);
-    for (let j = 0; j < ticks; j++) {
-      const i = ticks === 1 ? n - 1 : Math.round(j * (n - 1) / (ticks - 1));
-      g += `<text x="${X(i)}" y="${H - 6}" text-anchor="${j === 0 ? "start" : j === ticks - 1 ? "end" : "middle"}">${this.fmtDay(pts[i].t, "day")}</text>`;
-    }
-    g += `</g>`;
-    // one line, from when the number is known; a dot at today's end
-    const pt = []; vals.forEach((v, i) => { if (v !== null) pt.push([X(i), Y(v)]); });
-    let marks = "";
-    if (pt.length) {
-      const d = pt.map(([x, y], k) => `${k ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join("");
-      marks = `<path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`
-            + `<circle cx="${pt[pt.length - 1][0]}" cy="${pt[pt.length - 1][1]}" r="4" fill="var(--accent)"/>`;
-    }
-    const hover = `<g id="chartHover" style="display:none"><line y1="${padT}" y2="${padT + ih}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 3"/><circle r="5" fill="var(--accent)" stroke="var(--bg)" stroke-width="2"/></g>`;
-    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Groups learned over time">${g}${marks}${hover}<rect id="chartHit" x="${padL}" y="0" width="${iw}" height="${H}" fill="transparent"/></svg>`;
-    const hit = $("chartHit"), at = ev => {
-      const r = hit.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * iw;
-      return Math.max(0, Math.min(n - 1, Math.floor(x / bw)));
-    };
-    const show = i => {
-      const hv = $("chartHover"), v = vals[i], ln = hv.querySelector("line"), c = hv.querySelector("circle");
-      hv.style.display = "";
-      ln.setAttribute("x1", X(i)); ln.setAttribute("x2", X(i));
-      if (v === null) c.style.display = "none"; else { c.style.display = ""; c.setAttribute("cx", X(i)); c.setAttribute("cy", Y(v)); }
-      this.head(i);
-    };
-    const hide = () => { $("chartHover").style.display = "none"; this.head(null); };
-    hit.addEventListener("pointermove", ev => show(at(ev)));
-    hit.addEventListener("pointerdown", ev => show(at(ev)));
-    hit.addEventListener("pointerleave", hide);
-    hit.addEventListener("pointercancel", hide);
-    hit.addEventListener("pointerup", ev => { if (ev.pointerType !== "mouse") setTimeout(hide, 1200); });
-  },
-};
-function openChart() {
-  if (document.querySelector("dialog[open]:not(#dlgChart)") || tour.open) {
-    // from another of the three tabs: close it first; any other window: not now
-    const o = document.querySelector("dialog[open]");
-    if (o && (o.id === "dlgProgress" || o.id === "dlgHistory")) o.close(); else if (o) return;
-    if (tour.open) return;
-  }
-  if (!$("dlgChart").open) $("dlgChart").showModal();
-  chart.render();
-}
-$("btnChartClose").addEventListener("click", () => $("dlgChart").close());
-$("chartRange").addEventListener("click", ev => { const b = ev.target.closest("button[data-r]"); if (b) chart.setPref("r", +b.dataset.r); });
-window.addEventListener("resize", () => { if ($("dlgChart").open) chart.render(); });
 
 /* ------------------------------------------------------------------ history */
 /* Every puzzle you do, newest first, with where its group stood in the spaced repetition before
@@ -3152,12 +2951,6 @@ const hist = {
     if (demo.on && !demo.keepHist) return;               // the tour's moves: not kept (shown only to someone with no history yet, in the tour's copy)
     st.days = st.days || {};
     st.days[today()] = (st.days[today()] || 0) + 1;      // for the streak
-    // For the Chart: per device and day (so two devices on the same day add up when synced) puzzles done,
-    // done right, and the groups learned after the last one.
-    st.stats = st.stats || {};
-    const sk = statsDevice() + "|" + today(), rec = st.stats[sk] || (st.stats[sk] = { n: 0, ok: 0 });
-    rec.n++; if (e.ok) rec.ok++;
-    rec.L = learnedCount(); rec.t = e.t;
     st.history = st.history || {};
     const id = e.t.toString(36) + Math.random().toString(36).slice(2, 6);
     st.history[id] = e;
@@ -3306,7 +3099,7 @@ function openSettings() {
 function fillSettings() {
   const s = app.state.settings;
   $("optMode").value = s.mode; $("optAuto").checked = s.auto;
-  $("optNew").value = s.newPerDay; $("optNewAll").checked = !!s.newUnlimited; $("optNew").disabled = !!s.newUnlimited; $("optRevMax").value = s.srs.reviewsPerDay; $("optLearnN").value = s.srs.learnN;
+  $("optNew").value = s.newPerDay; $("optNewAll").checked = !!s.newUnlimited; $("optNew").disabled = !!s.newUnlimited; $("optRevMax").value = s.srs.reviewsPerDay || 10; $("optRevAll").checked = !!s.revUnlimited; $("optLearnN").value = s.srs.learnN;
   $("optSpacing").value = closestSpacing(s.srs.mod);
   $("optPractice").value = s.practice;
   practiceShown();
@@ -3320,6 +3113,7 @@ function practiceShown() {
   const cruxes = $("optPractice").value === "cruxes" || !app.pz.size;
   $("rowPractice").hidden = true;                    // (the Drill / Puzzles switch is above the board)
   $("rowNew").hidden = $("optNewAll").checked;
+  $("rowRev").hidden = $("optRevAll").checked;
   $("levelText").textContent = levelText(app.state.settings);
   $("rowMode").hidden = !cruxes;
   $("rowAuto").hidden = cruxes && $("optMode").value === "cards";
@@ -3328,6 +3122,7 @@ function practiceShown() {
 $("optPractice").addEventListener("change", () => { practiceShown(); ratingShown(); });
 $("optMode").addEventListener("change", practiceShown);
 $("optNewAll").addEventListener("change", () => { $("optNew").disabled = $("optNewAll").checked; practiceShown(); });
+$("optRevAll").addEventListener("change", practiceShown);
 $("btnLevel").addEventListener("click", () => { dlgS.close(); openLevel(); });
 $("btnWhatsNew").addEventListener("click", () => { dlgS.close(); tour.start(tour.updates.filter(u => tour.applies(u))); });
 /* The rating slider: 400 to 3300 in steps of 100 (lichess puzzles run from 400 to about 3300). A handle at
@@ -3431,7 +3226,8 @@ dlgS.addEventListener("close", () => {
   s.mode = $("optMode").value; s.auto = $("optAuto").checked;
   s.newPerDay = num("optNew", 0, 500, s.newPerDay);
   s.newUnlimited = $("optNewAll").checked;
-  s.srs.reviewsPerDay = num("optRevMax", 0, 9999, s.srs.reviewsPerDay);
+  s.revUnlimited = $("optRevAll").checked;
+  s.srs.reviewsPerDay = num("optRevMax", 1, 9999, s.srs.reviewsPerDay || 10);
   s.srs.learnN = num("optLearnN", 1, 6, s.srs.learnN);
   if ($("optSpacing").value !== closestSpacing(s.srs.mod)) s.srs.mod = +$("optSpacing").value;
   s.historyMax = +$("optHistMax").value || s.historyMax;
@@ -4045,7 +3841,6 @@ const sync = {
     for (const [k, v] of Object.entries(st.history || {})) put("h:" + k, v);       // history entries
     for (const [k, v] of Object.entries(st.puzzles || {})) put("p:" + k, v);       // whole puzzles done
     for (const [k, v] of Object.entries(st.days || {})) put("y:" + k, v);          // puzzles done by day (streak)
-    for (const [k, v] of Object.entries(st.stats || {})) put("z:" + k, v);         // the Chart's numbers, by device and day
     put("o", st.settings);
     const d = st.daily || {};
     put("d:" + this.conf.device, { date: d.date, newDone: d.newDone || 0, newPuzzles: d.newPuzzles || 0, reviews: d.reviews || 0 });
@@ -4059,7 +3854,6 @@ const sync = {
             : type === "h" ? (st.history || {})[key]
             : type === "p" ? (st.puzzles || {})[key]
             : type === "y" ? (st.days || {})[key]
-            : type === "z" ? (st.stats || {})[key]
             : type === "d" ? (key === this.conf.device ? { date: st.daily.date, newDone: st.daily.newDone || 0, newPuzzles: st.daily.newPuzzles || 0, reviews: st.daily.reviews || 0 } : undefined)
             : undefined;
     return v === undefined ? null : v;
@@ -4076,7 +3870,6 @@ const sync = {
     else if (type === "h") { st.history = st.history || {}; setOrDel(st.history, c); }
     else if (type === "p") { st.puzzles = st.puzzles || {}; setOrDel(st.puzzles, c); }
     else if (type === "y") { st.days = st.days || {}; setOrDel(st.days, c); }
-    else if (type === "z") { st.stats = st.stats || {}; setOrDel(st.stats, c); }
     else if (type === "o" && c) st.settings = normalizeSettings({ settings: c }).settings;
   },
   /* Called before each save: whatever changed since the last save gets stamped and queued. */
@@ -4113,11 +3906,12 @@ const sync = {
         if (d !== this.conf.device && v && (!S.days[d] || t >= S.days[d].t)) { S.days[d] = { ...v, t }; changed = true; }
         continue;
       }
+      if (k.startsWith("z:")) continue;                // the Chart's daily numbers, from a device not updated yet: not kept
       const mine = S.stamps[k] || 0;
       if (t < mine || (t === mine && dev <= this.conf.device)) continue;
       // Whole puzzles done and days practised are never removed: an empty one comes from an older version of
       // the page (on another device) that doesn't know these records, so it would wipe them. Ignore it.
-      if (v === null && (k.startsWith("p:") || k.startsWith("y:") || k.startsWith("z:"))) continue;
+      if (v === null && (k.startsWith("p:") || k.startsWith("y:"))) continue;
       this.apply(st, k, v);
       S.stamps[k] = t;
       delete S.dirty[k];
@@ -4240,6 +4034,11 @@ const sync = {
       const S = app.state.sync;
       let n = 0;
       for (const k of this.base.keys()) if (!k.startsWith("d:") && !(k in S.stamps)) { S.stamps[k] = 1; S.dirty[k] = 1; n++; }
+      // Once: the Chart's daily numbers this device sent are cleared from the sync too (sent again as empty).
+      if (!S.noStats) {
+        for (const k of Object.keys(S.stamps)) if (k.startsWith("z:")) { S.stamps[k] = Math.max(Date.now(), S.stamps[k] + 1); S.dirty[k] = 1; n++; }
+        S.noStats = 1; n++;
+      }
       if (n) lsSet(PAGE_KEY + "state", app.state);
     }
   },
@@ -4388,22 +4187,50 @@ const UPDATES_KEY = PAGE_KEY + "updatesSeen";    // ids of the update pieces see
 const touchOnly = () => matchMedia("(hover: none) and (pointer: coarse)").matches;
 const kb = text => (touchOnly() ? "" : text);
 /* ------------------------------------------------------------------ the tour
-   The tour runs through the app on your own first crux: the one the app gives you next (the first new group,
-   in its order, whose learning opens up a whole puzzle), what its tempting move runs into, the move itself,
-   the whole puzzles learning its group opens up, and the first of them, solved move by move. It plays every
-   move itself (a pointer shows each one). It works on a copy of your progress: nothing it does is saved,
-   synced or kept in History, and your own puzzle and progress come back as they were when it ends. */
+   The tour plays through made-up cruxes built for it: back-rank mates whose pieces all stand on the top three
+   ranks, so the tour's card can sit on the empty part of the board below them without hiding anything, on any
+   screen. A pointer (a fingertip on a touch screen) makes each move and presses each button, after the card has
+   said what's coming. After each demonstration you can try that part yourself, without leaving the step.
+   It all happens on a copy of your progress with the example cruxes added: nothing it does is saved or synced,
+   and your own puzzle and progress come back as they were when it ends. */
+const TOUR_CRUXES = [
+  // id, group, the position before (the opponent to move), their move, the solution, the tempting move (a draw at once), themes.
+  // Group 1: promoting to a queen stalemates; a rook leaves the king one square, then mates. Group 2: taking a
+  // "spite" rook with the queen stalemates; the king takes it instead.
+  ["Ex1#0", 1, "7k/3p1P2/3P1K2/8/8/8/8/8 b - - 0 51", "h8h7", ["f7f8r", "h7h6", "f8h8"], ["f7f8q", "=s"], ["underPromotion", "mateIn2", "pawnEndgame"]],
+  ["Ex2#0", 1, "k7/2P2p2/2K2P2/8/8/8/8/8 b - - 0 47", "a8a7", ["c7c8r", "a7a6", "c8a8"], ["c7c8q", "=s"], ["underPromotion", "mateIn2", "pawnEndgame"]],
+  ["Ex3#0", 1, "4R3/1P6/1K1k4/8/8/8/8/8 b - - 0 44", "d6d7", ["b7b8r", "d7d6", "b8d8"], ["b7b8q", "=s"], ["underPromotion", "mateIn2", "rookEndgame"]],
+  ["Ex4#0", 2, "3Q4/5K1k/1r6/8/8/8/8/8 b - - 0 58", "b6f6", ["f7f6", "h7h6", "d8h8"], ["d8f6", "=s"], ["mateIn2", "queenRookEndgame"]],
+];
 const demo = {
   on: false, saved: null, pick: null, ready: null, moving: false,
-  /* The copy it works on: your own progress as it is, with nothing going on by itself. */
+  /* The copy it works on: your progress as it is, with nothing going on by itself. */
   fresh() {
     if (!this.on) return;                                // (the tour ended while a step was still under way)
     const st = structuredClone(this.saved.state);
-    if (this.forget) delete st.groups[this.forget];      // (a group you know, shown as if new: see choose())
     Object.assign(st.settings, { auto: false, mode: "solve", engine: false, practice: "cruxes" });
     app.state = st;
     Object.assign(app, { focus: null, cur: null, view: null, waiting: null, ahead: false });
     app.version++;
+  },
+  /* The example cruxes and their two groups, added to (copies of) the app's own: rated in the middle of your range. */
+  addExamples() {
+    const { lo, hi } = ratingRange(), r = lo && hi ? Math.round((lo + hi) / 2) : lo || hi || 1500;
+    const groups = new Map();
+    app.byId = new Map(this.saved.byId); app.groupOf = new Map(this.saved.groupOf);
+    app.groupBySig = new Map(this.saved.groupBySig); app.ratingOf = new Map(this.saved.ratingOf);
+    const n0 = this.saved.deck.groups.length;
+    for (const [id, gk, pf, lm, u, m, th] of TOUR_CRUXES) {
+      const p = parseFen(pf), fen = toFen(makeMove(p, moveFromUci(p, lm)));
+      const c = { id, pz: "", r, th, s: "w", fen, pf, lm, ctx: "", example: true, t: { u, p: u.length - 1 }, m: [{ u: m }] };
+      if (!groups.has(gk)) groups.set(gk, { sig: id, members: [], primers: [id], num: n0 + groups.size, example: true });
+      groups.get(gk).members.push(id);
+      app.byId.set(id, c); app.ratingOf.set(id, r);
+    }
+    for (const g of groups.values()) { app.groupBySig.set(g.sig, g); g.members.forEach(id => app.groupOf.set(id, g)); }
+    app.deck = { ...this.saved.deck, groups: [...groups.values(), ...this.saved.deck.groups] };
+    this.pick = { g: app.groupOf.get("Ex1#0"), c: app.byId.get("Ex1#0"), other: app.byId.get("Ex4#0") };
+    this.pick.tm = this.pick.c.m[0];
   },
   enter() {
     if (this.on) return;
@@ -4411,29 +4238,25 @@ const demo = {
     stopTimers();
     document.querySelectorAll("dialog[open]").forEach(d => d.close());
     this.saved = { ...app };
-    this.on = true; this.forget = null; this.tried = null; this.phase = null; this.tab = null; this.focusEl = null; this.explore = false;
-    // No history yet: the tour's moves go into its copy's History and Chart, so those steps have something to show.
-    // The copy is thrown away when the tour ends, so they're never kept.
+    this.on = true;
+    Object.assign(this, { tab: null, focusEl: null, explore: false, next: null });
+    // No history yet: the tour's moves go into its copy's History, so that step has something to show.
     this.keepHist = !Object.keys(this.saved.state.history || {}).length;
-    // Someone who's learned groups already: the tour uses one of those (the newest), so it gives nothing away
-    // of what's to come; else the first crux the app gives you.
-    this.known = Object.values(this.saved.state.groups || {}).some(s => s && s.status === "review");
     app.parked = null; app.progSel = null;
     this.fresh();
+    this.addExamples();
     updateCounts(); renderFocus();
-    this.ready = this.choose().catch(e => { console.error(e); this.pick = null; });
+    this.ready = Promise.resolve();
   },
   exit() {
     if (!this.on) return;
     stopTimers();
-    this.cursor(false);
+    this.cursor(false); this.ring(null);
     this.closeDialogs();
     showNotice("");
-    $("modePuzzles").classList.remove("tourpulse");
     const s = this.saved;
     for (const k of Object.keys(app)) if (!(k in s)) delete app[k];
     Object.assign(app, s);
-    if (this.pick) app.tourSeen = this.pick.c.id;     // you've seen its answer: the app gives you another of its group
     this.saved = null; this.on = false; this.pick = null;
     app.version++;
     renderFocus(); updateCounts();
@@ -4443,72 +4266,6 @@ const demo = {
     else if (c && c.finished) nextPuzzle();
     else resumeOrNext();
   },
-  need(id) { return deckLoad.chunkOf && deckLoad.chunkOf.has(id) ? deckLoad.need(id) : Promise.resolve(); },
-  /* The crux: the first the app gives you (or, if you've learned groups, from the one you learned last), from a
-     group with a few cruxes, one of which has a tempting move: the tour shows that move, and drills the group. */
-  async choose() {
-    const st = app.state, learned = sig => !!st.groups[sig] && st.groups[sig].status === "review";
-    const ids = g => membersInRange(g).length ? membersInRange(g) : g.members;
-    const pool = this.known
-      ? app.deck.groups.filter(x => learned(x.sig)).sort((a, b) => (st.groups[b.sig].last || 0) - (st.groups[a.sig].last || 0))
-      : sched.newList();
-    const list = pool.length ? pool.slice(0, 300) : app.deck.groups.filter(x => membersInRange(x).length).slice(0, 300);
-    let g = null, c = null;
-    for (const want of [3, 2, 1]) {
-      for (const x of list.filter(x => ids(x).length >= want).slice(0, 40)) {
-        await Promise.all(ids(x).slice(0, 12).map(id => this.need(id)));
-        const first = app.byId.get(sched.pickCrux(x));
-        const cx = first && first.m && first.m.length ? first : ids(x).map(id => app.byId.get(id)).find(y => y && y.m && y.m.length);
-        if (cx) { g = x; c = cx; break; }
-      }
-      if (g) break;
-    }
-    if (!g) { g = list[0] || app.deck.groups[0]; if (!g) return; await this.need(ids(g)[0]); c = app.byId.get(sched.pickCrux(g)) || app.byId.get(ids(g)[0]); }
-    if (!c) return;
-    if (this.known) { this.forget = g.sig; this.fresh(); }   // in the copy, as if new: a miss, then its drill, as anyone would see them
-    this.pick = { known: this.known, g, c, tm: (c.m || [])[0] || null };
-  },
-  /* The crux, missed with its tempting move: at once (going straight to a later step), with no pointer. */
-  async missed(t) {
-    const p = this.pick;
-    if (app.cur && app.cur.c === p.c && app.cur.finished && app.cur.ok === false && !app.focus) return;
-    this.fresh(); await this.begin(false, t);
-    if (t !== tour.tok || !app.cur) return;
-    const m = moveFromUci(ui.pos, p.tm.u[0]);
-    if (m) onUserMove(m);
-    await this.wait(500);
-  },
-  /* The pointer presses something on the page: a move in a line, a button. */
-  async tap(el, t, ms = 700) {
-    if (!el || t !== tour.tok || el.hidden || !el.offsetParent) return false;
-    el.scrollIntoView({ block: "nearest" });
-    const r = el.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 48), y = r.top + r.height / 2;
-    this.focusEl = el; tour.place();
-    const c = await this.cursorAt(x, y);
-    await this.glide(c, x, y, ms);
-    if (t !== tour.tok) return false;
-    c.classList.add("press");
-    await this.wait(240);
-    if (t !== tour.tok) { c.classList.remove("press"); return false; }
-    el.click();
-    await this.wait(160);
-    c.classList.remove("press");
-    tour.place();                                        // the page may have moved (a bar appeared, a panel changed)
-    return true;
-  },
-  /* The pointer, shown near where it's going if it isn't showing already. */
-  async cursorAt(x, y) {
-    let el = $("tourCursor");
-    if (!el || !el.classList.contains("on")) {
-      el = this.cursor(false);
-      await this.glide(el, x + 70, y + 60, 0);
-      await this.wait(20);
-      this.cursor(true);
-    }
-    return el;
-  },
-  /* The copy, with the crux right first time: its group learned. */
-  learn(g, c) { if (!this.on) return; this.fresh(); sched.grade(g, c.id, true); app.version++; },
   closeDialogs() { document.querySelectorAll("dialog[open]").forEach(d => { d.close(); d.classList.remove("demo-open"); }); },
   open(id) {
     if (!this.on) return;
@@ -4520,28 +4277,45 @@ const demo = {
       const ex = app.state; app.state = this.saved.state; fillSettings(); app.state = ex;   // your settings (the copy's say "nothing by itself")
     }
     d.show();
-    if (id === "dlgChart") chart.render();
     d.querySelector(".dlg").scrollTop = 0;
   },
-  /* The crux, or (whole) the puzzle, from the start, once the opponent's move has played. */
-  async begin(whole, t) {
+  /* A crux, from the start, once the opponent's move has played. */
+  async begin(c, t) {
     if (!this.on || t !== tour.tok) return;
     this.closeDialogs();
-    this.cursor(false);
-    const p = this.pick;
-    if (!p) return;
+    this.cursor(false); this.ring(null);
     const main = document.querySelector(".main"), fade = !!ui.pos && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (fade) { main.classList.add("tourfade"); await this.wait(280); if (t !== tour.tok) { main.classList.remove("tourfade"); return; } }
-    app.state.settings.practice = whole ? "puzzles" : "cruxes";
+    app.state.settings.practice = "cruxes";
     updateCounts();
     $("done").hidden = true;
-    if (whole) startPuzzle(null, wholeCrux(p.P), p.P); else startPuzzle(p.g, p.c);
+    startPuzzle(app.groupOf.get(c.id), c);
     main.classList.remove("tourfade");
     await this.live(t);
   },
+  /* The example crux, missed with its tempting move: at once, with no pointer (going straight to a later step). */
+  async missed(t) {
+    const p = this.pick;
+    if (app.cur && app.cur.c === p.c && app.cur.finished && app.cur.ok === false && !app.focus) return;
+    this.fresh(); await this.begin(p.c, t);
+    if (t !== tour.tok || !app.cur) return;
+    const m = moveFromUci(ui.pos, p.tm.u[0]);
+    if (m) onUserMove(m);
+    await this.wait(400);
+  },
   async live(t) { for (let k = 0; k < 80 && !(ui.live && app.cur && !app.cur.finished); k++) { await this.wait(50); if (t !== tour.tok) return; } },
   wait(ms) { return new Promise(r => setTimeout(r, ms)); },
-  /* The pointer: over the board, showing each move as the tour makes it. */
+  /* The card's words, as the step goes on (the card stays where it is). */
+  say(html) { if (!this.on) return; $("tourText").innerHTML = html; tour.place(true); },
+  /* A ring around what the pointer is about to press (a square, a button, a move in a line). */
+  ring(r) {
+    let el = $("tourRing");
+    if (!el) { el = document.createElement("div"); el.id = "tourRing"; el.className = "tour-ring"; document.body.appendChild(el); }
+    if (!r) { el.classList.remove("on"); return; }
+    Object.assign(el.style, { left: r.left - 4 + "px", top: r.top - 4 + "px", width: r.width + 8 + "px", height: r.height + 8 + "px" });
+    el.classList.remove("on"); void el.offsetWidth; el.classList.add("on");
+  },
+  /* The pointer: an arrow with a mouse, a fingertip on a touch screen. */
   cursor(show) {
     let el = $("tourCursor");
     if (!el) {
@@ -4562,132 +4336,166 @@ const demo = {
     el.style.transform = `translate(${x}px, ${y}px)`;
     if (ms && !still) await this.wait(ms);
   },
-  /* A move, as if you'd made it: a moment to look, then the pointer goes to the piece, picks it up, and carries it to its square. */
-  async play(u, t, look = 700, reach = 800) {
+  /* The pointer, shown near where it's going if it isn't showing already. */
+  async cursorAt(x, y) {
+    let el = $("tourCursor");
+    if (!el || !el.classList.contains("on")) {
+      el = this.cursor(false);
+      await this.glide(el, x + 60, y + 70, 0);
+      await this.wait(20);
+      this.cursor(true);
+      await this.wait(250);
+    }
+    return el;
+  },
+  /* The pointer presses something: it goes there, the ring shows what, a moment, then the press. */
+  async tap(el, t, ms = 900) {
+    if (!el || t !== tour.tok || el.hidden || !el.offsetParent) return false;
+    el.scrollIntoView({ block: "nearest" });
+    const r = el.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 48), y = r.top + r.height / 2;
+    this.focusEl = el;
+    const c = await this.cursorAt(x, y);
+    await this.glide(c, x, y, ms);
+    if (t !== tour.tok) return false;
+    this.ring(el.getBoundingClientRect());
+    await this.wait(550);
+    if (t !== tour.tok) { this.ring(null); return false; }
+    c.classList.add("press");
+    await this.wait(200);
+    el.click();
+    await this.wait(200);
+    c.classList.remove("press"); this.ring(null);
+    tour.place(true);
+    return true;
+  },
+  /* A move, as if you'd made it: the pointer goes to the piece, picks it up, carries it to its square. */
+  async play(u, t, look = 500) {
     await this.live(t);
     if (look) await this.wait(look);
     if (t !== tour.tok || !app.cur || app.cur.finished) return;
     const m = moveFromUci(ui.pos, u);
     if (!m) return;
-    this.moving = true; tour.place();
-    const at = sq => { const r = ui.squares[ui.cellOf(sq)].getBoundingClientRect(); return [r.left + r.width * 0.55, r.top + r.height * 0.55]; };
+    this.moving = true;
+    const box = sq => ui.squares[ui.cellOf(sq)].getBoundingClientRect();
+    const at = sq => { const r = box(sq); return [r.left + r.width * 0.55, r.top + r.height * 0.55]; };
     const [x1, y1] = at(m.from), [x2, y2] = at(m.to);
     this.focusEl = boardEl;
-    const el = await this.cursorAt(x1, y1);            // it fades in near the piece, rather than flying in from somewhere
-    await this.glide(el, x1, y1, reach);
+    const el = await this.cursorAt(x1, y1);
+    await this.glide(el, x1, y1, 900);
     if (t !== tour.tok || !app.cur || app.cur.finished) { this.moving = false; return; }
+    this.ring(box(m.from));
     ui.sel = m.from; ui.render();
+    await this.wait(450);
     el.classList.add("press");
-    await this.wait(380);
+    await this.wait(200);
+    this.ring(box(m.to));
     const pc = ui.squares[ui.cellOf(m.from)].querySelector(".pc");
     if (pc && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      pc.style.zIndex = 4; pc.style.transition = "transform 760ms cubic-bezier(.45,0,.2,1)";
+      pc.style.zIndex = 4; pc.style.transition = "transform 800ms cubic-bezier(.45,0,.2,1)";
       pc.style.transform = `translate(${x2 - x1}px, ${y2 - y1}px)`;
     }
-    await this.glide(el, x2, y2, 760);
-    await this.wait(120);
-    el.classList.remove("press");
+    await this.glide(el, x2, y2, 800);
+    await this.wait(150);
+    el.classList.remove("press"); this.ring(null);
     this.moving = false;
     if (t !== tour.tok || !app.cur || app.cur.finished) return;
     onUserMove(m);
-    requestAnimationFrame(() => tour.place());
-    if (app.cur && app.cur.finished) setTimeout(() => { if (t === tour.tok) this.cursor(false); }, 1100);   // done: the pointer fades
   },
-  /* Move names for the tour's words: "Nf6+", "…gxf6". */
+  /* Move names for the tour's words: "Qd8+", "…Rxd8". */
   san(fen, ucis) {
     try { return positionsOf(fen, ucis).slice(1).map(x => x.label.replace(/^\d+\.\.\.\s*/, "…").replace(/^\d+\.\s*/, "")); } catch (e) { return []; }
   },
-  side(c) { return parseFen(c.fen).w ? "White" : "Black"; },
+  sanOf(c, line) { return this.san(c.fen, line); },
+  /* After a demonstration: your turn on that part of the page (the step's allow list says what may be pressed). */
+  yours(html) { if (!this.on) return; this.cursor(false); this.ring(null); this.explore = true; this.say(html); },
 };
-
 /* A section's keyboard shortcut, after its name in the tour (on a device with a keyboard). */
 function tk(key) { return matchMedia("(hover: hover) and (pointer: fine)").matches ? ` (<kbd>${key}</kbd>)` : ""; }
 const tour = {
   open: false, i: 0, list: [], isNews: false, tok: 0, done: null,
-  /* The tour: a crux from the app played wrong, its group drilled, and where everything else is. */
+  /* The tour: an example crux missed and explained, its group drilled, and where everything else is.
+     Board steps keep the card on the empty lower part of the board; each ends with your turn to try it. */
   steps: [
     { title: "Welcome to Crux Drills", next: "Show me",
       text: () => "Practise only what matters. Most moves in a puzzle are easy, and many puzzles repeat the same ideas. "
         + "Crux Drills takes just the <b>cruxes</b> of lichess puzzles, the moves players most often get wrong, groups them by idea, "
         + "and drills each idea until you find it every time. No time spent on easy moves or ideas you already know. "
         + "Whole puzzles come after, built only from ideas you've learned."
-        + "<br><br>A quick tour on a real crux. Nothing in it is saved to your progress.",
-      enter: async t => { await demo.ready; if (t === tour.tok) await demo.begin(false, t); } },
-    { target: ".main", title: "A wrong move", when: () => !!(demo.pick && demo.pick.tm),
-      interactive: () => demo.explore, allow: "#lines .mv, #btnBack, #btnFwd, .boardwrap",
-      text: () => {
-        const p = demo.pick, s = demo.san(p.c.fen, p.tm.u), lm = p.c.pf && p.c.lm ? demo.san(p.c.pf, [p.c.lm])[0] : "";
-        return (lm ? `After <b>${lm}</b>, a` : "A") + ` common mistake here is <b>${s[0]}</b>. `
-          + `When you go wrong, you see the answer and the <b>tempting</b> line: here <b>${s[1] || "the reply"}</b> refutes it. `
-          + "Select any move in a line, or use ‹ ›, to see it on the board."
-          + (demo.explore ? " <b>Try it now.</b>" : "");
-      },
+        + "<br><br>A quick tour on an example. Nothing in it is saved to your progress.",
+      enter: async t => { await demo.ready; if (t === tour.tok) { demo.fresh(); await demo.begin(demo.pick.c, t); } } },
+    { target: ".main", board: true, title: "A wrong move", interactive: () => demo.explore, allow: "#lines .mv, #btnBack, #btnFwd, .boardwrap",
+      text: () => `White to move and mate. Almost everyone promotes to a queen here: <b>${demo.sanOf(demo.pick.c, demo.pick.tm.u)[0]}</b>. Watch.`,
       enter: async t => {
-        const p = demo.pick;
-        demo.explore = false;
-        demo.fresh(); await demo.begin(false, t);
-        await demo.play(p.tm.u[0], t);
+        const p = demo.pick, c = p.c, a = demo.sanOf(c, c.t.u).map(x => x.replace(/^…/, ""));
+        demo.fresh(); await demo.begin(c, t);
+        await demo.wait(700);
+        await demo.play(p.tm.u[0], t, 0);
+        // the board stays on the move just played (not the answer, which comes next)
+        for (let k = 0; k < 40 && !(app.cur && app.cur.finished); k++) await demo.wait(25);
+        if (t !== tour.tok || !app.cur) return;
+        if (app.cur.m0) viewAt("m0", app.cur.m0.length - 1);
         await demo.wait(900); if (t !== tour.tok) return;
-        const line = [...document.querySelectorAll("#lines .lineblock.tempt")].find(b => b.classList.contains("played")) || document.querySelector("#lines .lineblock.tempt");
-        if (!line) return;
-        for (const i of [2, 3, 4]) {
-          const mv = line.querySelector(`.mv[data-i="${i}"]`);
-          if (!mv || !(await demo.tap(mv, t, i === 2 ? 750 : 450))) break;
-          await demo.wait(900); if (t !== tour.tok) return;
-        }
-        // your turn: the lines and ‹ › take clicks now
-        demo.cursor(false); demo.focusEl = $("lines"); demo.explore = true;   // (the card keeps clear of the lines)
-        $("tourText").innerHTML = tour.list[tour.i].text();
-        tour.place();
+        demo.say("Stalemate: Black has no legal move, so it's a draw. After a wrong move, the <b>tempting</b> line shows what went wrong.");
+        await demo.wait(1000); if (t !== tour.tok) return;
+        const line = document.querySelector("#lines .lineblock.tempt.played") || document.querySelector("#lines .lineblock.tempt");
+        if (!(line && await demo.tap(line.querySelector('.mv[data-i="1"]'), t))) return;
+        await demo.wait(1200); if (t !== tour.tok) return;
+        demo.say(`The answer is <b>${a[0]}</b>: a rook leaves the king one square, ${a[1]}, and then <b>${a[2]}</b> is mate.`);
+        await demo.wait(1000); if (t !== tour.tok) return;
+        if (!(await demo.tap(document.querySelector('#lines .mv[data-line="t"][data-i="1"]'), t))) return;
+        for (const k of [2, 3]) { await demo.wait(1000); if (t !== tour.tok) return; if (!(await demo.tap($("btnFwd"), t, 600))) return; }
+        await demo.wait(900); if (t !== tour.tok) return;
+        demo.yours("<b>Your turn:</b> select any move in a line, or use ‹ ›, to see it on the board.");
       } },
-    { target: () => app.focus ? ".main" : ".main", title: "Drill the group", when: () => !!demo.pick,
-      text: () => {
-        const n = membersInRange(demo.pick.g).length || demo.pick.g.members.length;
-        return `Cruxes that share an idea form a <b>group</b>${n > 1 ? ` (this one has ${n})` : ""}. After a miss, <b>Drill group</b>${tk("G")} `
-          + "gives you its cruxes one after another: different positions, same idea, until you find it every time. Here are two.";
-      },
+    { target: ".main", board: true, title: "Drill the group", interactive: () => demo.explore, allow: "#lines .mv, #btnBack, #btnFwd, .boardwrap",
+      text: () => `Cruxes that share an idea form a <b>group</b>. <b>Drill group</b>${tk("G")} gives you them one after another, until you find the idea every time.`,
       enter: async t => {
-        await demo.missed(t);
+        await demo.missed(t); if (t !== tour.tok) return;
+        await demo.wait(900);
         if (!(await demo.tap($("btnGroupMore"), t))) return;
-        // two of its cruxes, right: in a drill the next one comes by itself
-        const n = Math.min(2, (membersInRange(demo.pick.g).length || demo.pick.g.members.length) - 1);
-        for (let k = 0; k < n && t === tour.tok && app.focus; k++) {
+        for (const id of ["Ex2#0", "Ex3#0"]) {
           await demo.live(t); if (t !== tour.tok || !app.cur) return;
-          await demo.play(app.cur.c.t.u[0], t, 600);
-          if (k === n - 1) stopTimers();                   // the last one stays on the board, solved
-          await demo.wait(k === n - 1 ? 300 : 900); if (t !== tour.tok) return;
+          const c = app.cur.c, s = demo.sanOf(c, c.t.u);
+          demo.say(id === "Ex2#0" ? `The same idea: <b>${s[0]}</b>, not a queen.` : `And again: <b>${s[0]}</b>. A queen would stalemate; the rook mates with ${s[2]}.`);
+          await demo.play(c.t.u[0], t, 900);
+          if (id === "Ex3#0") stopTimers();             // the last one stays on the board, solved
+          await demo.wait(1000); if (t !== tour.tok) return;
         }
+        demo.yours("<b>Your turn:</b> step through this one's lines with ‹ ›, or select a move.");
       } },
-    { target: () => app.focus ? "#focusBar" : ".side", title: "Back to the main drill", when: () => !!demo.pick,
-      text: () => `<b>← Main drill</b>${tk("G")} takes you back to your regular practice: new groups, and learned ones when they're due for review. `
-        + `As you learn groups, <b>Puzzles</b>${tk("M")} fills up with whole lichess puzzles built from them.`,
+    { target: ".main", board: true, title: "Back to the main drill", interactive: () => demo.explore, allow: ".boardwrap, #lines .mv, #btnBack, #btnFwd, #btnShow",
+      text: () => `<b>← Main drill</b>${tk("G")} takes you back to your regular practice: new groups, and learned ones when they're due.`,
       enter: async t => {
         if (!app.focus) { demo.fresh(); demo.closeDialogs(); startFocus(demo.pick.g, true); await demo.live(t); await demo.wait(500); }
         if (t !== tour.tok) return;
-        await demo.tap($("btnFocusExit"), t);
-        await demo.wait(700); if (t === tour.tok) { demo.cursor(false); tour.place(); }
+        await demo.wait(900);
+        demo.next = demo.pick.other.id;                  // the main drill's next crux: the other example
+        if (!(await demo.tap($("btnFocusExit"), t))) return;
+        await demo.live(t); if (t !== tour.tok) return;
+        demo.yours("<b>Your turn:</b> a crux from another group. Black has just checked with the rook. White to move and mate in two.");
+        while (t === tour.tok && app.cur && !app.cur.finished) await demo.wait(200);
+        if (t !== tour.tok || !app.cur) return;
+        const c = app.cur.c, s = demo.sanOf(c, c.t.u), q = demo.sanOf(c, c.m[0].u)[0];
+        demo.say((app.cur.ok ? `<b>Right:</b> ${s.join(" ")}.` : `The answer: <b>${s.join(" ")}</b>.`)
+          + ` Taking with the queen, ${q}, is stalemate. Use ‹ › to step through it.`);
       } },
     { target: "#dlgProgress", title: "Progress", interactive: true,
       text: () => `<b>Progress</b>${tk("P")}: every group is a tile. Grey is new, amber is being learned, green is learned (darker: known longer). `
-        + "Scroll through them, and select one to see its cruxes.",
+        + `Scroll through them, and select one to see its cruxes. Once you've learned all the groups in a lichess puzzle, the whole puzzle appears under <b>Puzzles</b>${tk("M")}.`,
       enter: () => { demo.cursor(false); demo.open("dlgProgress"); } },
     { target: "#dlgHistory", title: "History", interactive: true,
       text: () => `<b>History</b>${tk("H")} lists every crux and puzzle you do, where you went wrong, and buttons to look at it again, redo it, or drill its group.`
         + (demo.keepHist ? " Here it shows the tour's moves; they're cleared when the tour ends." : ""),
-      enter: () => { demo.tab = null; demo.cursor(false); demo.open("dlgHistory"); } },
-    { target: "#dlgChart", title: "Chart", interactive: true,
-      text: () => `<b>Chart</b>${tk("C")} shows how many groups you've learned over time. Try the time frames: a week, a month, three months, a year, or all.`
-        + (demo.keepHist ? " Today's point comes from the tour's moves." : ""),
-      enter: () => { demo.cursor(false); demo.open("dlgChart"); } },
-    { title: "Works offline", when: () => store.hosted,
+      enter: () => { demo.cursor(false); demo.open("dlgHistory"); } },
+    { target: ".main", board: true, title: "Works offline", when: () => store.hosted,
       text: () => "The puzzles are saved on this device, so the app works without an internet connection: on a plane, in the mountains, anywhere.",
-      enter: () => { demo.tab = null; demo.focusEl = null; demo.closeDialogs(); demo.cursor(false); } },
-    { target: "#dlgSettings", title: "Settings",
+      enter: () => { demo.focusEl = null; demo.closeDialogs(); demo.cursor(false); } },
+    { target: "#dlgSettings", title: "Settings", interactive: true,
       text: () => `<b>Settings</b>${tk("S")}: `
-        + (sync.available() ? "<b>Sync</b> keeps your progress the same on all your devices, with no account, and catches up when you're back online. Here you also set " : "set ")
-        + "your level, how many reviews a day, and whether the next crux comes straight away.",
-      enter: () => { demo.tab = null; demo.cursor(false); demo.open("dlgSettings"); } },
-    { target: "#dlgHelp", title: "Help",
+        + "your level" + (sync.available() ? "; <b>Sync</b>, which keeps your progress the same on all your devices, with no account, and catches up when you're back online;" : ",")
+        + " and limits on new groups and reviews a day (none by default). <b>More settings</b> has the rest.",
+      enter: () => { demo.cursor(false); demo.open("dlgSettings"); } },
+    { target: "#dlgHelp", title: "Help", interactive: true,
       text: () => `<b>Help</b>${tk("?")} explains how the app works${tk("?") ? ", lists the keyboard shortcuts," : ""} and has this tour again.`
         + (app.booting ? " Now, choose your level." : ""),
       next: () => app.booting ? "Choose my level" : "Done",
@@ -4703,7 +4511,10 @@ const tour = {
     // (the earlier pieces were seen, or are part of the tour now)
     { id: "new-look", target: ".topbtns", title: "A cleaner look",
       text: () => "Less on the screen while you solve. <b>History</b> is now a tab in <b>Progress</b>; "
-        + "<b>Help</b> has the tour and how it all works; and <b>Settings</b> starts with your level." }
+        + "<b>Help</b> has the tour and how it all works; and <b>Settings</b> starts with your level." },
+    { id: "reviews-unlimited", target: "#btnSettings", title: "Every review, on time",
+      text: () => "Learned groups now come back whenever they're due, with no daily limit, and before new groups, "
+        + "so what you've learned sticks. To cap them again, turn off <b>No limit on reviews</b> in <b>Settings</b>." }
   ],
   applies(s) { return !s.when || s.when(); },
   /* What's been shown is kept with the progress (state.news: "tour" and each update's id), so it
@@ -4736,7 +4547,7 @@ const tour = {
   start(updates) {
     if (this.open || document.querySelector("dialog[open]")) return;
     if (!updates) demo.enter();
-    const list = updates ? updates : this.steps;
+    const list = updates ? updates : this.steps.filter(s => this.applies(s));
     if (!list.length) return;          // nothing new that applies here (say, sync without a sync server): ask again later
     this.list = list; this.isNews = !!updates;
     if (updates) this.list = list.filter(s => this.applies(s));
@@ -4745,15 +4556,7 @@ const tour = {
     $("tour").hidden = false;
     this.show(0);
     // the steps that apply (a crux with a tempting move, puzzles...) once the first crux is chosen
-    // the steps that apply, once the crux is chosen: the step you're on stays, without starting over (no flash)
-    if (!updates) demo.ready.then(() => {
-      if (!this.open || this.isNews) return;
-      const on = this.list[this.i];
-      this.list = this.steps.filter(s => this.applies(s));
-      this.i = Math.max(0, this.list.indexOf(on));
-      $("tourStep").textContent = `${this.i + 1} of ${this.list.length}`;
-      this.place();
-    });
+
   },
   /* skip: Skip (or Esc) - for the updates, every piece counts as seen. */
   close(skip) {
@@ -4772,7 +4575,7 @@ const tour = {
   },
   async show(i) {
     this.i = i = Math.max(0, Math.min(i, this.list.length - 1));
-    if (demo.on) demo.explore = false;
+    if (demo.on) { demo.explore = false; demo.focusEl = null; demo.ring(null); }
     const t = ++this.tok, n = this.list.length, st = this.list[i], last = i === n - 1;
     if (this.isNews) this.markSeen([st.id]);    // seen once shown: closing part-way keeps the rest for next time
     const card = $("tourCard");
@@ -4785,11 +4588,15 @@ const tour = {
     $("tourSkip").textContent = this.isNews ? "Skip updates" : "Skip tour";
     const nx = typeof st.next === "function" ? st.next() : st.next;
     $("tourNext").textContent = nx || (last ? (this.isNews ? "Got it" : "Done") : "Next");
+    // the step starts (a window opens at once), then the card goes where it stays for the step
+    let entering = null;
+    try { entering = st.enter ? st.enter(t) : null; } catch (e) { console.error(e); }
     this.place();
+    if (i > 0) tour.reveal();                              // (past the welcome before its crux was up)
     requestAnimationFrame(() => card.classList.remove("swap", "fresh"));
     $("tourNext").focus({ preventScroll: true });
-    if (st.enter) {
-      try { await st.enter(t); } catch (e) { console.error(e); }
+    if (entering) {
+      try { await entering; } catch (e) { console.error(e); }
       if (t !== this.tok) return;
     }
     tour.reveal();
@@ -4821,6 +4628,7 @@ const tour = {
         .forEach(([x, y, w, h], k) => Object.assign(blocks[k].style, { left: x + "px", top: y + "px", width: Math.max(0, w) + "px", height: Math.max(0, h) + "px" }));
     }
     const vw = innerWidth, vh = innerHeight, pad = 6, gap = 12, m = 12;
+    if (!(st0 && st0.board && demo.on)) { card.classList.remove("onboard", "onbig"); card.style.width = ""; }
     const cw = card.offsetWidth, ch = card.offsetHeight;
     if (!el && (!demo.on || this.i === 0)) {              // the welcome (and the updates' notes): in the middle
       spot.className = "tour-spot none"; spot.removeAttribute("style");
@@ -4828,7 +4636,25 @@ const tour = {
       document.documentElement.style.setProperty("--tourpad", "0px");
       return;
     }
-    const r = el ? el.getBoundingClientRect() : { left: vw / 2, right: vw / 2, top: vh / 2, bottom: vh / 2, width: 0, height: 0 };
+    // the tour's example cruxes keep to the top three ranks: on the board's steps the card sits on the empty
+    // ranks below them, in the same place for the whole step
+    const bw = st0 && st0.board && demo.on && document.querySelector(".boardwrap");
+    if (bw && bw.offsetParent) {
+      const b = bw.getBoundingClientRect(), sq = b.height / 8, r = el ? el.getBoundingClientRect() : b;
+      spot.className = "tour-spot";
+      Object.assign(spot.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + 2 * pad + "px", height: r.height + 2 * pad + "px" });
+      const big = b.width >= 520;                      // a big board: a bigger card, still within the empty ranks
+      card.classList.toggle("onboard", !big); card.classList.toggle("onbig", big);
+      const w = big ? Math.min(480, b.width - 4 * sq) : cw;
+      card.style.width = big ? w + "px" : "";
+      card.style.left = Math.min(Math.max(m, b.left + (b.width - w) / 2), vw - w - m) + "px";
+      card.style.top = Math.max(m, b.top + 3 * sq + Math.min(10, sq / 4)) + "px";
+      document.documentElement.style.setProperty("--tourpad", "0px");
+      return;
+    }
+    // a window: where it ends up, not where its opening animation has it now (so the card doesn't move with it)
+    const r = el && el.matches("dialog") ? { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight,
+      right: el.offsetLeft + el.offsetWidth, bottom: el.offsetTop + el.offsetHeight } : el ? el.getBoundingClientRect() : { left: vw / 2, right: vw / 2, top: vh / 2, bottom: vh / 2, width: 0, height: 0 };
     if (!el) { spot.className = "tour-spot none"; spot.removeAttribute("style"); }
     if (el) {
       spot.className = "tour-spot";
@@ -4872,7 +4698,7 @@ $("btnTour").addEventListener("click", () => tour.start());
 document.addEventListener("click", ev => {
   if (!demo.on || !ev.isTrusted) return;
   const d = ev.target.closest && ev.target.closest("dialog.demo-open");
-  if (d && ev.target.closest("button, a, select, input, label, summary") && !ev.target.closest(".tile, #chartRange button")) { ev.preventDefault(); ev.stopImmediatePropagation(); }
+  if (d && ev.target.closest("button, a, select, input, label, summary") && !ev.target.closest(".tile")) { ev.preventDefault(); ev.stopImmediatePropagation(); }
   // a step you can try things on: only what it lets you press
   const st = tour.open && tour.list[tour.i];
   if (st && st.allow && !d && ev.target.closest(".main") && !ev.target.closest(st.allow)) { ev.preventDefault(); ev.stopImmediatePropagation(); }

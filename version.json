@@ -1,14 +1,14 @@
 {
  "app": {
-  "commit": "238919a",
-  "subject": "added several optimizations to interactive tour",
-  "at": 1796360312,
+  "commit": "bdd2a0c",
+  "subject": "removed graph feature as it seems like bloat",
+  "at": 1796426692,
   "changed": false
  },
  "scripts": {
-  "commit": "238919a",
-  "subject": "added several optimizations to interactive tour",
-  "at": 1796360312
+  "commit": "bdd2a0c",
+  "subject": "removed graph feature as it seems like bloat",
+  "at": 1796426692
  },
- "published": 1796425150
+ "published": 1796427261
 }
