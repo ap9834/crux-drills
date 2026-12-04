@@ -1,14 +1,14 @@
 {
  "app": {
-  "commit": "8a1c67d",
-  "subject": "added interactive demo",
-  "at": 1796349846,
+  "commit": "913550c",
+  "subject": "made interactive demo less jarring",
+  "at": 1796353380,
   "changed": false
  },
  "scripts": {
-  "commit": "8a1c67d",
-  "subject": "added interactive demo",
-  "at": 1796349846
+  "commit": "913550c",
+  "subject": "made interactive demo less jarring",
+  "at": 1796353380
  },
- "published": 1796352180
+ "published": 1796354223
 }
