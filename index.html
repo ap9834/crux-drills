@@ -17,7 +17,7 @@ html.firstrun, html.firstrun body { background: #000; }
 html.firstrun body > :not(#dlgLevel) { visibility: hidden; }
 </style>
 <title>Crux Drills</title>
-<script>window.CRUX_VERSION = {"commit": "913550c", "subject": "made interactive demo less jarring", "at": 1796353380, "changed": false};</script>
+<script>window.CRUX_VERSION = {"commit": "b6dee7b", "subject": "made my own interactive steps", "at": 1796357539, "changed": false};</script>
 <script>window.CRUX_DECK_URL = "deck/index.json";</script>
 <script>window.CRUX_ENGINE = "engine/stockfish-19-lite-single.js";</script>
 <script>window.CRUX_FLAGS = "https://script.google.com/macros/s/AKfycby69_MJSwBs9jFqUpzoIxy5xLRyON5SGxIhfqYJm7Z7YmuBjNGBbb_KfWcZSLtvZ2e-bg/exec";</script>
@@ -310,11 +310,17 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
 #dlgProgress .dlg > * { flex-shrink: 0; }
 #dlgProgress .dlg > .tiles { flex: 0 1 auto; min-height: 64px; }
 .tour { position: fixed; inset: 0; z-index: 100; }
+.tour.pass { pointer-events: none; }                 /* a step where you play: only the board takes clicks */
+.tour.pass .tour-card, .tour-block { pointer-events: auto; }
+.tour-block { position: fixed; }
 .tour-cursor { position: fixed; left: 0; top: 0; z-index: 120; pointer-events: none; opacity: 0; transition: opacity .2s;
                filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
 .tour-cursor.on { opacity: 1; }
 .tour-cursor svg { display: block; transform-origin: 4px 2px; transition: transform .15s; }
 .tour-cursor.press svg { transform: scale(.82); }
+.tour-cursor.finger .tip { display: block; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%;
+  background: rgba(255,255,255,.5); border: 2px solid rgba(255,255,255,.9); box-shadow: 0 2px 8px rgba(0,0,0,.5); transition: transform .15s, background .15s; }
+.tour-cursor.finger.press .tip { transform: scale(.8); background: rgba(255,255,255,.75); }
 #modePuzzles.tourpulse .badge, #modePuzzles.tourpulse #pzReadyN { animation: tourpulse 1.4s ease-in-out 3; }
 @keyframes tourpulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(59,140,255,0); } 50% { transform: scale(1.22); box-shadow: 0 0 0 7px rgba(59,140,255,.28); } }
 /* The tour's windows (Progress, History, Chart): shown under the tour, at the top, leaving room for its card */
@@ -688,6 +694,7 @@ details.more > summary:hover { color: var(--ink); }
 
 <div class="tour" id="tour" hidden>
   <div class="tour-spot" id="tourSpot"></div>
+  <div class="tour-block" hidden></div><div class="tour-block" hidden></div><div class="tour-block" hidden></div><div class="tour-block" hidden></div>
   <div class="tour-card" id="tourCard" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
     <div class="tour-step" id="tourStep"></div>
     <h3 id="tourTitle"></h3>
@@ -4398,7 +4405,7 @@ const demo = {
     stopTimers();
     document.querySelectorAll("dialog[open]").forEach(d => d.close());
     this.saved = { ...app };
-    this.on = true; this.forget = null;
+    this.on = true; this.forget = null; this.tried = null; this.phase = null; this.tab = null; this.focusEl = null;
     // Someone who's learned groups already: the tour uses one of those (the newest), so it gives nothing away
     // of what's to come; else the first crux the app gives you.
     this.known = Object.values(this.saved.state.groups || {}).some(s => s && s.status === "review");
@@ -4428,38 +4435,67 @@ const demo = {
     else resumeOrNext();
   },
   need(id) { return deckLoad.chunkOf && deckLoad.chunkOf.has(id) ? deckLoad.need(id) : Promise.resolve(); },
-  /* Your first crux, and the puzzles learning its group opens up. */
+  /* The crux: the first the app gives you (or, if you've learned groups, from the one you learned last), from a
+     group with a few cruxes, one of which has a tempting move: the tour shows that move, and drills the group. */
   async choose() {
     const st = app.state, learned = sig => !!st.groups[sig] && st.groups[sig].status === "review";
-    const { lo, hi } = ratingRange();
-    const pzOk = pid => { const r = app.pz.get(pid); return r !== undefined && !app.pzFailed.has(pid) && !(lo && r < lo) && !(hi && r > hi); };
-    const opens = g => (app.pzOfGroup.get(g.sig) || []).some(pid => pzOk(pid) && (app.pzSigs.get(pid) || []).every(s => s === g.sig || learned(s) || st.suspended[s]));
-    let g = null;
-    if (this.known) {
-      const mine = app.deck.groups.filter(x => learned(x.sig) && (app.pzOfGroup.get(x.sig) || []).length)
-        .sort((a, b) => (st.groups[b.sig].last || 0) - (st.groups[a.sig].last || 0));
-      g = mine.find(opens) || mine[0] || null;
-      if (g) { this.forget = g.sig; this.fresh(); }    // as if new, in the copy: learning it again shows what it opens
+    const ids = g => membersInRange(g).length ? membersInRange(g) : g.members;
+    const pool = this.known
+      ? app.deck.groups.filter(x => learned(x.sig)).sort((a, b) => (st.groups[b.sig].last || 0) - (st.groups[a.sig].last || 0))
+      : sched.newList();
+    const list = pool.length ? pool.slice(0, 300) : app.deck.groups.filter(x => membersInRange(x).length).slice(0, 300);
+    let g = null, c = null;
+    for (const want of [3, 2, 1]) {
+      for (const x of list.filter(x => ids(x).length >= want).slice(0, 40)) {
+        await Promise.all(ids(x).slice(0, 12).map(id => this.need(id)));
+        const first = app.byId.get(sched.pickCrux(x));
+        const cx = first && first.m && first.m.length ? first : ids(x).map(id => app.byId.get(id)).find(y => y && y.m && y.m.length);
+        if (cx) { g = x; c = cx; break; }
+      }
+      if (g) break;
     }
-    if (!g) {
-      const fresh = sched.newList();
-      g = fresh.slice(0, 400).find(opens) || fresh[0] || app.deck.groups.find(x => membersInRange(x).length) || app.deck.groups[0];
-    }
-    if (!g) return;
-    // its crux: the one the app would show; or, if that one has no tempting move, one of the group's that has
-    const ids = membersInRange(g).length ? membersInRange(g) : g.members;
-    await Promise.all(ids.slice(0, 16).map(id => this.need(id)));
-    let c = app.byId.get(sched.pickCrux(g));
-    if (!c || !(c.m && c.m.length)) c = ids.map(id => app.byId.get(id)).find(x => x && x.m && x.m.length) || c || app.byId.get(ids[0]);
+    if (!g) { g = list[0] || app.deck.groups[0]; if (!g) return; await this.need(ids(g)[0]); c = app.byId.get(sched.pickCrux(g)) || app.byId.get(ids(g)[0]); }
     if (!c) return;
-    // the puzzles it opens: ready once it's learned, and not before (the app's own reckoning)
-    const before = new Set(sched.readyPuzzles());
-    this.learn(g, c);
-    const after = sched.readyPuzzles(), opened = after.filter(id => !before.has(id));
-    const pid = opened[0] || after.find(id => (app.pzSigs.get(id) || []).includes(g.sig)) || null;
-    if (pid) await this.need(pid);
-    this.fresh();
-    this.pick = { known: !!this.forget, g, c, tm: (c.m || [])[0] || null, opened: opened.length, ready: after.length, P: pid ? app.pzById.get(pid) || null : null };
+    if (this.known) { this.forget = g.sig; this.fresh(); }   // in the copy, as if new: a miss, then its drill, as anyone would see them
+    this.pick = { known: this.known, g, c, tm: (c.m || [])[0] || null };
+  },
+  /* The crux, missed with its tempting move: at once (going straight to a later step), with no pointer. */
+  async missed(t) {
+    const p = this.pick;
+    if (app.cur && app.cur.c === p.c && app.cur.finished && app.cur.ok === false && !app.focus) return;
+    this.fresh(); await this.begin(false, t);
+    if (t !== tour.tok || !app.cur) return;
+    const m = moveFromUci(ui.pos, p.tm.u[0]);
+    if (m) onUserMove(m);
+    await this.wait(500);
+  },
+  /* The pointer presses something on the page: a move in a line, a button. */
+  async tap(el, t, ms = 700) {
+    if (!el || t !== tour.tok || el.hidden || !el.offsetParent) return false;
+    el.scrollIntoView({ block: "nearest" });
+    const r = el.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 48), y = r.top + r.height / 2;
+    this.focusEl = el; tour.place();
+    const c = await this.cursorAt(x, y);
+    await this.glide(c, x, y, ms);
+    if (t !== tour.tok) return false;
+    c.classList.add("press");
+    await this.wait(240);
+    if (t !== tour.tok) { c.classList.remove("press"); return false; }
+    el.click();
+    await this.wait(160);
+    c.classList.remove("press");
+    return true;
+  },
+  /* The pointer, shown near where it's going if it isn't showing already. */
+  async cursorAt(x, y) {
+    let el = $("tourCursor");
+    if (!el || !el.classList.contains("on")) {
+      el = this.cursor(false);
+      await this.glide(el, x + 70, y + 60, 0);
+      await this.wait(20);
+      this.cursor(true);
+    }
+    return el;
   },
   /* The copy, with the crux right first time: its group learned. */
   learn(g, c) { if (!this.on) return; this.fresh(); sched.grade(g, c.id, true); app.version++; },
@@ -4501,7 +4537,10 @@ const demo = {
     if (!el) {
       el = document.createElement("div");
       el.id = "tourCursor"; el.className = "tour-cursor"; el.setAttribute("aria-hidden", "true");
-      el.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30"><path d="M4 2l14 11.5-6.2.6 3.6 7.4-2.7 1.3-3.6-7.5L4 20z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+      const touch = matchMedia("(pointer: coarse)").matches;
+      el.classList.toggle("finger", touch);
+      el.innerHTML = touch ? '<span class="tip"></span>'
+        : '<svg viewBox="0 0 24 24" width="30" height="30"><path d="M4 2l14 11.5-6.2.6 3.6 7.4-2.7 1.3-3.6-7.5L4 20z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg>';
       document.body.appendChild(el);
     }
     el.classList.toggle("on", !!show);
@@ -4523,13 +4562,8 @@ const demo = {
     this.moving = true; tour.place();
     const at = sq => { const r = ui.squares[ui.cellOf(sq)].getBoundingClientRect(); return [r.left + r.width * 0.55, r.top + r.height * 0.55]; };
     const [x1, y1] = at(m.from), [x2, y2] = at(m.to);
-    let el = $("tourCursor");
-    if (!el || !el.classList.contains("on")) {        // it fades in near the piece, rather than flying in from somewhere
-      el = this.cursor(false);
-      await this.glide(el, x1 + 70, y1 + 60, 0);
-      await this.wait(20);
-      this.cursor(true);
-    }
+    this.focusEl = boardEl;
+    const el = await this.cursorAt(x1, y1);            // it fades in near the piece, rather than flying in from somewhere
     await this.glide(el, x1, y1, reach);
     if (t !== tour.tok || !app.cur || app.cur.finished) { this.moving = false; return; }
     ui.sel = m.from; ui.render();
@@ -4557,94 +4591,93 @@ const demo = {
 
 const tour = {
   open: false, i: 0, list: [], isNews: false, tok: 0, done: null,
-  /* The tour: a crux and a puzzle from the app, played for you as you press Next. */
+  /* The tour: a crux from the app played wrong, its group drilled, and where everything else is. */
   steps: [
     { title: "Welcome to Crux Drills", next: "Show me",
-      text: () => "Crux Drills trains the moves that decide chess puzzles. In a lichess puzzle, the positions where players most often "
-        + "go wrong are its <b>cruxes</b>. You practise cruxes until you find the right move every time, then solve whole puzzles built from them. "
-        + "This tour shows how on a crux from the app, and makes every move for you: press <b>Next</b> to go on. Nothing in the tour is saved to your progress.",
+      text: () => "Practise only what matters. Most moves in a puzzle are easy, and many puzzles repeat the same ideas. "
+        + "Crux Drills takes just the <b>cruxes</b> of lichess puzzles, the moves players most often get wrong, groups them by idea, "
+        + "and drills each idea until you find it every time. No time spent on easy moves or ideas you already know. "
+        + "Whole puzzles come after, built only from ideas you've learned."
+        + "<br><br>A quick tour on a real crux. Nothing in it is saved to your progress.",
       enter: async t => { await demo.ready; if (t === tour.tok) await demo.begin(false, t); } },
-    { target: ".boardwrap", title: "A crux", when: () => !!demo.pick,
+    { target: ".main", title: "A wrong move", when: () => !!(demo.pick && demo.pick.tm),
       text: () => {
-        const c = demo.pick.c, lm = c.pf && c.lm ? demo.san(c.pf, [c.lm])[0] : "", r = ratingText(c.id);
-        const started = Object.keys(demo.saved.state.groups || {}).length > 0;
-        return (demo.pick.known ? "This crux is from a group you've already learned. " : `This is the ${started ? "next" : "first"} crux the app gives you. `)
-          + (lm ? `Your opponent has just played <b>${lm}</b>. ` : "")
-          + `${demo.side(c)} to move${r ? ` (${r})` : ""}. To answer, you drag or tap a piece.`;
+        const p = demo.pick, s = demo.san(p.c.fen, p.tm.u), lm = p.c.pf && p.c.lm ? demo.san(p.c.pf, [p.c.lm])[0] : "";
+        return (lm ? `After <b>${lm}</b>, a` : "A") + ` common mistake here is <b>${s[0]}</b>. `
+          + `When you go wrong, you see the answer and the <b>tempting</b> line: here <b>${s[1] || "the reply"}</b> refutes it. `
+          + "Select any move in a line, or use ‹ ›, to see it on the board.";
       },
-      enter: async t => { await demo.ready; demo.fresh(); await demo.begin(false, t); } },
-    { target: () => demo.moving || !(app.cur && app.cur.finished) ? ".boardwrap" : ".side", title: "A wrong move", when: () => !!(demo.pick && demo.pick.tm),
-      text: () => {
-        const p = demo.pick, s = demo.san(p.c.fen, p.tm.u);
-        return `A common wrong move here is <b>${s[0]}</b>` + (s[1] ? `, and <b>${s[1]}</b> refutes it.` : ".")
-          + " After a wrong move, the app shows the refutation and the correct line. Step through the moves with ‹ and ›.";
-      },
-      enter: async t => { const u = demo.pick.tm.u[0]; demo.fresh(); await demo.begin(false, t); await demo.play(u, t); } },
-    { target: "#focusBar", title: "Groups", when: () => !!demo.pick,
-      text: () => `This crux is in a <b>group</b>: cruxes that share the same idea`
-        + ((n => n > 1 ? ` (this one has ${n})` : "")(membersInRange(demo.pick.g).length || demo.pick.g.members.length)) + ". "
-        + "You learn groups, not single positions. After a wrong move, <b>Drill group</b> gives you the group's cruxes one after another; "
-        + "<b>← Main drill</b> takes you back to your regular practice.",
-      enter: async t => { const g = demo.pick.g; demo.fresh(); demo.closeDialogs(); demo.cursor(false); startFocus(g, true); await demo.live(t); } },
-    { target: () => demo.moving || !(app.cur && app.cur.finished) ? ".boardwrap" : ".side", title: "The right move", when: () => !!demo.pick,
-      text: () => {
-        const s = demo.san(demo.pick.c.fen, demo.pick.c.t.u.slice(0, 1))[0];
-        return `The right move is <b>${s}</b>. Getting a new group's first crux right marks the group as <b>learned</b>, and the next crux appears straight away. `
-          + "Learned groups come back for review at growing intervals.";
-      },
-      enter: async t => { const u = demo.pick.c.t.u[0]; demo.fresh(); await demo.begin(false, t); await demo.play(u, t); } },
-    { target: ".modeswitch", title: "Puzzles unlocked", when: () => !!(demo.pick && demo.pick.P),
-      text: () => {
-        const p = demo.pick, { lo, hi } = ratingRange();
-        const range = lo && hi ? `${lo}–${hi}` : lo ? `${lo} and up` : hi ? `up to ${hi}` : "";
-        const where = range ? ` in your rating range (${range})` : "";
-        const lead = "A whole lichess puzzle becomes available once you've learned every group in it. ";
-        return p.opened
-          ? lead + `Learning this group made <b>${p.opened} puzzle${p.opened === 1 ? "" : "s"}</b>${where} available. `
-            + (p.ready > p.opened ? `<b>Puzzles</b> now has <b>${p.ready}</b> in all.` : "The count is on <b>Puzzles</b>.")
-          : lead + `<b>Puzzles</b> has <b>${p.ready}</b> puzzle${p.ready === 1 ? "" : "s"}${where} ready for you.`;
-      },
-      enter: () => { demo.closeDialogs(); demo.cursor(false); demo.learn(demo.pick.g, demo.pick.c); app.cur = null; updateCounts();
-                     const b = $("modePuzzles"); b.classList.remove("tourpulse"); void b.offsetWidth; b.classList.add("tourpulse"); } },
-    { target: ".boardwrap", title: "A whole puzzle", when: () => !!(demo.pick && demo.pick.P),
-      text: () => `This is ${demo.pick.opened ? "the first of those puzzles" : "a puzzle that uses this group"}. `
-        + "In <b>Puzzles</b> you play every move of a lichess puzzle, from the start to the end. The tour plays it for you.",
-      enter: async t => { demo.learn(demo.pick.g, demo.pick.c); await demo.begin(true, t); } },
-    { target: () => demo.moving || !(app.cur && app.cur.finished) ? ".boardwrap" : ".side", title: "Solved", when: () => !!(demo.pick && demo.pick.P),
-      text: () => "The puzzle is solved. Each tile is one crux in the puzzle, with its move and its group's state.",
       enter: async t => {
-        const u = demo.pick.P.u;
-        demo.learn(demo.pick.g, demo.pick.c);
-        await demo.begin(true, t);
-        for (let i = 0; i < u.length && t === tour.tok && app.cur && !app.cur.finished; i += 2) await demo.play(u[i], t, i ? 350 : 700, i ? 650 : 800);
+        const p = demo.pick;
+        demo.fresh(); await demo.begin(false, t);
+        await demo.play(p.tm.u[0], t);
+        await demo.wait(900); if (t !== tour.tok) return;
+        const line = [...document.querySelectorAll("#lines .lineblock.tempt")].find(b => b.classList.contains("played")) || document.querySelector("#lines .lineblock.tempt");
+        if (!line) return;
+        for (const i of [2, 3, 4]) {
+          const mv = line.querySelector(`.mv[data-i="${i}"]`);
+          if (!mv || !(await demo.tap(mv, t, i === 2 ? 750 : 450))) break;
+          await demo.wait(900); if (t !== tour.tok) return;
+        }
       } },
-    { target: ".counts", title: "Your numbers",
-      text: () => "<b>Due</b>: groups to practise or review now. <b>Learned</b>: groups you've learned. "
-        + "<b>Streak</b>: days in a row with at least one crux or puzzle.",
-      enter: () => { demo.closeDialogs(); demo.cursor(false); } },
-    { target: "#dlgProgress", title: "Progress",
-      text: () => "Progress shows every group as a tile: new, learning, or learned. Select a tile to see the group's cruxes or to drill it.",
+    { target: () => app.focus ? ".main" : ".main", title: "Drill the group", when: () => !!demo.pick,
+      text: () => {
+        const n = membersInRange(demo.pick.g).length || demo.pick.g.members.length;
+        return `Cruxes that share an idea form a <b>group</b>${n > 1 ? ` (this one has ${n})` : ""}. After a miss, <b>Drill group</b> `
+          + "gives you its cruxes one after another: different positions, same idea, until you find it every time. Here are two.";
+      },
+      enter: async t => {
+        await demo.missed(t);
+        if (!(await demo.tap($("btnGroupMore"), t))) return;
+        // two of its cruxes, right: in a drill the next one comes by itself
+        const n = Math.min(2, (membersInRange(demo.pick.g).length || demo.pick.g.members.length) - 1);
+        for (let k = 0; k < n && t === tour.tok && app.focus; k++) {
+          await demo.live(t); if (t !== tour.tok || !app.cur) return;
+          await demo.play(app.cur.c.t.u[0], t, 600);
+          if (k === n - 1) stopTimers();                   // the last one stays on the board, solved
+          await demo.wait(k === n - 1 ? 300 : 900); if (t !== tour.tok) return;
+        }
+      } },
+    { target: () => app.focus ? "#focusBar" : ".side", title: "Back to the main drill", when: () => !!demo.pick,
+      text: () => "<b>← Main drill</b> takes you back to your regular practice: new groups, and learned ones when they're due for review. "
+        + "As you learn groups, <b>Puzzles</b> fills up with whole lichess puzzles built from them.",
+      enter: async t => {
+        if (!app.focus) { demo.fresh(); demo.closeDialogs(); startFocus(demo.pick.g, true); await demo.live(t); await demo.wait(500); }
+        if (t !== tour.tok) return;
+        await demo.tap($("btnFocusExit"), t);
+        await demo.wait(700); if (t === tour.tok) { demo.cursor(false); tour.place(); }
+      } },
+    { target: "#dlgProgress", title: "Progress", interactive: true,
+      text: () => "Every group is a tile: grey is new, amber is being learned, green is learned (darker: known longer). "
+        + "Scroll through them, and select one to see its cruxes. (<kbd>P</kbd>)",
       enter: () => { demo.cursor(false); demo.open("dlgProgress"); } },
-    { target: "#dlgHistory", title: "History",
-      text: () => "History lists the cruxes and puzzles you've done, shows where you went wrong, and has buttons to view, redo, or drill each one. "
-        + "The tour's moves aren't recorded.",
-      enter: () => demo.open("dlgHistory") },
-    { target: "#dlgChart", title: "Chart",
-      text: () => "The chart shows how many groups you've learned over time. Choose a week, a month, three months, a year, or all time.",
-      enter: () => demo.open("dlgChart") },
+    { target: () => "#" + (demo.tab || "dlgHistory"), title: "History and Chart",
+      text: () => "<b>History</b> (<kbd>H</kbd>) lists every crux and puzzle you do and where you went wrong, with buttons to look again, redo it or drill its group. "
+        + "<b>Chart</b> (<kbd>C</kbd>) shows the groups you've learned over time.",
+      enter: async t => {
+        demo.cursor(false);
+        for (const id of ["dlgHistory", "dlgChart"]) {
+          demo.tab = id; demo.open(id); tour.place();
+          await demo.wait(3200); if (t !== tour.tok) return;
+        }
+      } },
     { title: "Works offline", when: () => store.hosted,
-      text: () => "The app saves all its puzzles on this device in the background. After that, it works without an internet connection: "
-        + "on a plane, in the mountains, anywhere.",
-      enter: () => { demo.closeDialogs(); demo.cursor(false); } },
-    { target: "#rowSync", title: "Sync", when: () => sync.available(),
-      text: () => "<b>Sync</b>, in Settings, keeps your progress the same on all your devices. No account is needed. "
-        + "Anything you do offline syncs when you're back online.",
-      enter: () => demo.open("dlgSettings") },
-    { target: ".topbtns", title: "That's the tour",
-      text: () => "<b>Settings</b>: your level and how much you practise each day. <b>Help</b>: this tour and how the app works."
-        + (app.booting ? " Next, choose your level." : ""),
+      text: () => "The puzzles are saved on this device, so the app works without an internet connection: on a plane, in the mountains, anywhere.",
+      enter: () => { demo.tab = null; demo.closeDialogs(); demo.cursor(false); } },
+    { target: "#dlgSettings", title: "Settings",
+      text: () => (sync.available() ? "<b>Sync</b> keeps your progress the same on all your devices, with no account; it catches up when you're back online. " : "")
+        + "Here you also set your level, how many reviews a day, and whether the next crux comes straight away. (<kbd>S</kbd>)",
+      enter: () => { demo.tab = null; demo.cursor(false); demo.open("dlgSettings"); } },
+    { target: "#dlgHelp", title: "Help",
+      text: () => "<b>Help</b> explains how the app works, lists the keyboard shortcuts, and has this tour again. Press <kbd>?</kbd> any time to open it."
+        + (app.booting ? " Now, choose your level." : ""),
       next: () => app.booting ? "Choose my level" : "Done",
-      enter: () => demo.closeDialogs() },
+      enter: async t => {
+        demo.cursor(false); demo.open("dlgHelp");
+        const box = $("dlgHelp").querySelector(".dlg"), keys = $("dlgHelp").querySelector(".keylist");
+        await demo.wait(1200); if (t !== tour.tok || !keys) return;
+        box.scrollTo({ top: Math.max(0, keys.offsetTop - box.clientHeight / 2), behavior: "smooth" });
+      } },
   ],
   // Oldest first. Each id is shown once; add new ones at the end.
   updates: [
@@ -4740,6 +4773,15 @@ const tour = {
   place() {
     if (!this.open) return;
     const card = $("tourCard"), spot = $("tourSpot"), el = this.target();
+    const play = !!(this.list[this.i] && this.list[this.i].interactive && el);
+    $("tour").classList.toggle("pass", play);
+    const blocks = document.querySelectorAll(".tour-block");
+    blocks.forEach(b => { b.hidden = !play; });
+    if (play) {
+      const r = el.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+      [[0, 0, W, r.top], [0, r.bottom, W, H - r.bottom], [0, r.top, r.left, r.height], [r.right, r.top, W - r.right, r.height]]
+        .forEach(([x, y, w, h], k) => Object.assign(blocks[k].style, { left: x + "px", top: y + "px", width: Math.max(0, w) + "px", height: Math.max(0, h) + "px" }));
+    }
     const vw = innerWidth, vh = innerHeight, pad = 6, gap = 12, m = 12;
     const cw = card.offsetWidth, ch = card.offsetHeight;
     if (!el) {
@@ -4755,7 +4797,18 @@ const tour = {
     else if (r.top - pad - gap >= ch + m) top = r.top - pad - gap - ch;
     else if (vw - r.right - pad - gap >= cw + m) { left = r.right + pad + gap; top = Math.min(Math.max(m, r.top), vh - ch - m); }
     else if (r.left - pad - gap >= cw + m) { left = r.left - pad - gap - cw; top = Math.min(Math.max(m, r.top), vh - ch - m); }
-    else top = vh - ch - m;
+    else {
+      top = vh - ch - m;
+      const f = demo.on && demo.focusEl && demo.focusEl.isConnected ? demo.focusEl.getBoundingClientRect() : null;
+      if (f) {                                                           // never over what the pointer is pressing
+        const over = (x, y) => f.left < x + cw && x < f.right && f.top < y + ch && y < f.bottom;
+        const x0 = Math.min(Math.max(m, left), vw - cw - m);
+        if (over(x0, top)) {
+          const xs = [vw - cw - m, m].find(x => !over(x, top));
+          if (xs !== undefined) left = xs; else if (f.top > ch + 2 * m) top = m;
+        }
+      }
+    }
     card.style.left = Math.min(Math.max(m, left), vw - cw - m) + "px";
     card.style.top = Math.max(m, top) + "px";
   },
@@ -4771,6 +4824,11 @@ const tour = {
   }
 };
 $("btnTour").addEventListener("click", () => tour.start());
+document.addEventListener("click", ev => {
+  if (!demo.on || !ev.isTrusted) return;
+  const d = ev.target.closest && ev.target.closest("dialog.demo-open");
+  if (d && ev.target.closest("button, a, select, input, label, summary") && !ev.target.closest(".tile")) { ev.preventDefault(); ev.stopImmediatePropagation(); }
+}, true);
 $("tourNext").addEventListener("click", () => (tour.i < tour.list.length - 1 ? tour.show(tour.i + 1) : tour.close()));
 $("tourBack").addEventListener("click", () => tour.show(tour.i - 1));
 $("tourSkip").addEventListener("click", () => tour.close(true));
