@@ -1,14 +1,14 @@
 {
  "app": {
-  "commit": "bdd2a0c",
-  "subject": "removed graph feature as it seems like bloat",
-  "at": 1796426692,
+  "commit": "6e9979d",
+  "subject": "removed lofty statements in guided tour",
+  "at": 1796428675,
   "changed": false
  },
  "scripts": {
-  "commit": "bdd2a0c",
-  "subject": "removed graph feature as it seems like bloat",
-  "at": 1796426692
+  "commit": "6e9979d",
+  "subject": "removed lofty statements in guided tour",
+  "at": 1796428675
  },
- "published": 1796427261
+ "published": 1796429426
 }

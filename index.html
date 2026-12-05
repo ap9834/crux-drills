@@ -19,7 +19,7 @@ html.reveal body > :not(#tour):not(dialog) { animation: pagein .6s ease both; }
 @keyframes pagein { from { opacity: 0; } to { opacity: 1; } }
 </style>
 <title>Crux Drills</title>
-<script>window.CRUX_VERSION = {"commit": "bdd2a0c", "subject": "removed graph feature as it seems like bloat", "at": 1796426692, "changed": false};</script>
+<script>window.CRUX_VERSION = {"commit": "6e9979d", "subject": "removed lofty statements in guided tour", "at": 1796428675, "changed": false};</script>
 <script>window.CRUX_DECK_URL = "deck/index.json";</script>
 <script>window.CRUX_ENGINE = "engine/stockfish-19-lite-single.js";</script>
 <script>window.CRUX_FLAGS = "https://script.google.com/macros/s/AKfycby69_MJSwBs9jFqUpzoIxy5xLRyON5SGxIhfqYJm7Z7YmuBjNGBbb_KfWcZSLtvZ2e-bg/exec";</script>
@@ -235,6 +235,7 @@ dialog.wide { width: min(980px, calc(100vw - 32px)); }
 .legend .sortby { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; }
 .legend select { background: #000; border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(16px, 1fr)); gap: 3px; max-height: 46vh; overflow-y: auto; padding: 2px; }
+.tile.ex { outline: 2px dashed var(--accent); outline-offset: 1px; }   /* the tour's made-up groups */
 .tile { aspect-ratio: 1; border: 0; border-radius: 3px; background: #2a2d34; padding: 0; cursor: pointer; }
 .tile.due { box-shadow: 0 0 0 2px var(--accent); }
 .tile.carried { background-image: linear-gradient(135deg, rgba(255,255,255,.35) 0 22%, transparent 22%); }
@@ -749,14 +750,14 @@ details.more > summary:hover { color: var(--ink); }
   <div class="dlg help">
     <div class="row"><button class="btn primary" type="button" id="btnHelpTour">Take the quick tour</button></div>
     <h3>How it works</h3>
-    <p><b>Cruxes.</b> Every lichess puzzle turns on a few moves where players at its rating tend to go wrong. To find them, <b>Maia</b>
+    <p><b>Cruxes.</b> Many lichess puzzles turn on a move or two where players at their rating tend to go wrong. To find them, <b>Maia</b>
       (an AI that plays like people of a given rating) is asked what it would play, and <b>Stockfish</b> what wins. Where they differ is a crux.</p>
     <p><b>Groups.</b> Cruxes that teach the same idea are grouped, so you learn the idea rather than one position.</p>
     <p><b>Learning.</b> Get a group's crux right the first time and the group is learned. Miss it and more of its cruxes come back,
-      minutes apart, until it sticks.</p>
-    <p><b>Reviews.</b> Learned groups return at growing intervals (days, then weeks, then months), just before you'd forget them. Due reviews come before new groups, with no daily limit (you can set one in Settings).</p>
+      minutes apart, until you've solved enough of them (2 by default, in More settings).</p>
+    <p><b>Reviews.</b> Learned groups return at growing intervals (days, then weeks, then months). Due reviews come before new groups, with no daily limit (you can set one in Settings).</p>
     <p><b>Puzzles.</b> Once you've learned every group in a lichess puzzle, it appears under <b>Puzzles</b>, to use the ideas together.</p>
-    <p><b>Your level.</b> Each crux is rated by how hard it is. You drill the ones a little above your level (Settings).</p>
+    <p><b>Your level.</b> Each crux has a rating for how hard it is (its puzzle's, until it has its own). You drill the ones a little above your level (Settings).</p>
     <p id="helpFlag" hidden><b>Beta: flag a group.</b> Drilling one group and its cruxes don't share one idea?
       Tap <b>⚑ Flag</b> in the bar above the board. That sends the group as it is now, to be looked at.</p>
     <p><b>Your progress</b> is kept on this device, works offline, and can sync between devices (Settings).</p>
@@ -2014,6 +2015,8 @@ function setDeck(deck) {
   }
   for (const pid of [...app.pz.keys()]) if (!app.pzCruxes.has(pid)) app.pz.delete(pid);
 }
+/* A group's name: its number, or (the tour's made-up ones) "Example group 1" and "Example group 2". */
+function groupName(g, lower) { return g.example ? `${lower ? "example" : "Example"} group ${g.example}` : `${lower ? "group" : "Group"} ${g.num + 1}`; }
 /* How a rating is shown: a crux's own (from Maia), or its puzzle's where it has none yet. */
 function ratingText(id) {
   const r = app.ratingOf.get(id);
@@ -2110,14 +2113,14 @@ function setActions(stage) {
   $("focusRow").hidden = stage !== "after" || !(g || miss);
   if (stage === "after" && !g && !app.timer) $("btnNext").textContent = app.cur && !app.cur.whole ? "Next crux" : "Next puzzle";
   if (miss) {                                       // missed a crux: drill its group, right here
-    $("btnGroupMore").textContent = `Drill group ${miss.num + 1}`;
+    $("btnGroupMore").textContent = `Drill ${groupName(miss, true)}`;
   } else if (stage === "after" && g && f.drill) {
     if (!app.timer) $("btnNext").textContent = "Next crux";
     $("btnGroupMore").textContent = "← Back to the main drill";
   } else if (stage === "after" && g) {
     $("btnNext").textContent = "Back to regular puzzles";
     const left = focusLeft(g, f);
-    $("btnGroupMore").textContent = `Another with group ${g.num + 1}` + (left ? ` (${left} not seen)` : "");
+    $("btnGroupMore").textContent = `Another with ${groupName(g, true)}` + (left ? ` (${left} not seen)` : "");
   }
   renderFocus();
 }
@@ -2292,9 +2295,9 @@ function renderFocus() {
   $("focusBar").hidden = !g;
   if (g && f.drill) {
     const left = focusLeft(g, f);
-    $("focusText").innerHTML = `Drilling <b>group ${g.num + 1}</b> · ${f.n ? `${f.ok} of ${f.n} right` : `${g.members.length} cruxes`}`
+    $("focusText").innerHTML = `Drilling <b>${groupName(g, true)}</b> · ${f.n ? `${f.ok} of ${f.n} right` : `${g.members.length} cruxes`}`
       + (f.n && left ? ` · ${left} not seen` : "");
-  } else if (g) $("focusText").innerHTML = `Only <b>group ${g.num + 1}</b>`;
+  } else if (g) $("focusText").innerHTML = `Only <b>${groupName(g, true)}</b>`;
   if (g) $("btnFocusExit").textContent = f.drill ? "← Main drill" : "← Regular puzzles";
   const fb = $("btnFlag"), fs = g && flags.on() && !demo.on ? flags.state(g) : null;
   fb.hidden = fs === null;
@@ -2808,8 +2811,8 @@ function showAbout(cur) {
   const c = cur.c, s = sched.gs(cur.group.sig);
   const state = !s ? "new group" : s.status === "learning" ? "learning" : s.status === "relearn" ? "relearning" : "learned";
   const themes = c.th.filter(t => !/^(short|long|veryLong|middlegame|endgame|opening|master|crushing|advantage|mate|oneMove)$/.test(t));
-  el.innerHTML = `<a href="#" id="lnkGroup">Group ${cur.group.num + 1}</a><span>${state}</span>`
-    + (c.example ? "<span>an example for the tour</span>" : `<a href="https://lichess.org/training/${encodeURIComponent(c.pz)}" target="_blank" rel="noopener">lichess ${escapeHtml(c.pz)}</a>`)
+  el.innerHTML = `<a href="#" id="lnkGroup">${groupName(cur.group)}</a><span>${state}</span>`
+    + (c.example ? "<span>made up for the tour</span>" : `<a href="https://lichess.org/training/${encodeURIComponent(c.pz)}" target="_blank" rel="noopener">lichess ${escapeHtml(c.pz)}</a>`)
     + `<span title="${c.pr !== undefined ? "The crux's own rating (from Maia); its lichess puzzle is rated " + c.pr : "The lichess puzzle's rating (this crux has no rating of its own yet)"}">`
     + `${c.pr !== undefined ? `crux rating ${c.r} · puzzle ${c.pr}` : `puzzle rating ${c.r}`}</span>${themes.length ? `<span>${escapeHtml(themes.join(", "))}</span>` : ""}`;
   $("lnkGroup").addEventListener("click", ev => { ev.preventDefault(); openProgress(cur.group); });
@@ -2825,7 +2828,7 @@ function showAboutWhole(cur, el) {
     seen.add(g.sig);
     const s = sched.gs(g.sig);
     const state = !s ? "not acquired" : s.status === "review" ? "acquired" : s.status === "relearn" ? "relearning" : "learning";
-    html += `<a href="#" data-g="${g.num}" title="Your move ${ply / 2 + 1} is a crux of this group">Group ${g.num + 1}</a><span>move ${ply / 2 + 1}: ${state}</span>`;
+    html += `<a href="#" data-g="${g.num}" title="Your move ${ply / 2 + 1} is a crux of this group">${groupName(g)}</a><span>move ${ply / 2 + 1}: ${state}</span>`;
   }
   el.innerHTML = html + `<a href="https://lichess.org/training/${encodeURIComponent(c.id)}" target="_blank" rel="noopener">lichess ${escapeHtml(c.id)}</a>`
     + `<span>puzzle rating ${c.r}</span>${themes.length ? `<span>${escapeHtml(themes.join(", "))}</span>` : ""}`;
@@ -3033,8 +3036,8 @@ function renderHistory() {
     if (e.p) {                                     // a whole puzzle: each of its groups, before and after
       const pr = app.pz.get(e.id), gs = (e.gs || []).map(x => {
         const g = app.groupBySig.get(x.g);
-        return `<div class="hsrs">${g ? `Group ${g.num + 1}` : "A group no longer in the set"}: ${escapeHtml(hist.before(x.b, true))} <span class="arrow">→</span> ${escapeHtml(hist.after(x.a, true))}`
-          + (g ? ` <button type="button" class="hdrill" data-d="${escapeHtml(g.sig)}" title="Drill group ${g.num + 1}'s cruxes, one after another">Drill</button>` : "") + `</div>`;
+        return `<div class="hsrs">${g ? `${groupName(g)}` : "A group no longer in the set"}: ${escapeHtml(hist.before(x.b, true))} <span class="arrow">→</span> ${escapeHtml(hist.after(x.a, true))}`
+          + (g ? ` <button type="button" class="hdrill" data-d="${escapeHtml(g.sig)}" title="Drill ${groupName(g, true)}'s cruxes, one after another">Drill</button>` : "") + `</div>`;
       }).join("");
       html += `<div class="hcard ${e.ok ? "ok" : "bad"}"><div class="htop">`
         + `<span class="hres ${e.ok ? "ok" : "bad"}">${e.ok ? "✓" : "✗"} ${escapeHtml(hist.result(e))}${!e.ok && e.at >= 0 ? ` (your move ${e.at / 2 + 1})` : ""}</span>`
@@ -3049,7 +3052,7 @@ function renderHistory() {
     const g = app.deck.groups.find(x => x.sig === e.g), r = app.ratingOf.get(e.id);
     html += `<div class="hcard ${e.ok ? "ok" : "bad"}"><div class="htop">`
       + `<span class="hres ${e.ok ? "ok" : "bad"}">${e.ok ? "✓" : "✗"} ${escapeHtml(hist.result(e))}</span>`
-      + `<span class="hsub">${time} · ${g ? `Group ${g.num + 1}` : "A group no longer in the set"}${r ? ` · ${ratingText(e.id)}` : ""}</span></div>`
+      + `<span class="hsub">${time} · ${g ? `${groupName(g)}` : "A group no longer in the set"}${r ? ` · ${ratingText(e.id)}` : ""}</span></div>`
       + `<div class="hbody"><button type="button" class="hthumb" data-v="${i}" title="Look at it again (not counted)">${historyPosition(e)}</button>`
       + `<div class="hside"><div class="hsrs">${escapeHtml(hist.before(e.b))} <span class="arrow">→</span> ${escapeHtml(hist.after(e.a))}</div>`
       + (g ? `<span class="hbtns"><button class="btn" type="button" data-v="${i}" title="Look at it again: not counted">View</button>`
@@ -3372,17 +3375,19 @@ function tileColor(st) {
   return `hsl(145, ${45 + 25 * k}%, ${62 - 30 * k}%)`;
 }
 function renderProgress() {
-  const groups = app.deck.groups, sort = $("progSort").value;
+  const all = app.deck.groups, sort = $("progSort").value;
+  const groups = all.filter(g => !g.example), examples = all.filter(g => g.example);   // (the tour's: shown first, outlined, not counted)
   const stats = new Map(groups.map(g => [g, groupStats(g)]));
   const rank = { relearn: 0, learning: 1, review: 2, new: 3 };
   const order = groups.slice();
+  for (const g of examples) stats.set(g, groupStats(g));
   if (sort === "progress") order.sort((a, b) => {
     const x = stats.get(a), y = stats.get(b);
     return rank[x.status] - rank[y.status] || ((y.s && y.s.interval) || 0) - ((x.s && x.s.interval) || 0) || a.num - b.num;
   });
   const c = { new: 0, learning: 0, relearn: 0, review: 0 };
   let due = 0;
-  for (const st of stats.values()) { c[st.status]++; if (st.due) due++; }
+  for (const g of groups) { const st = stats.get(g); c[st.status]++; if (st.due) due++; }
   const total = groups.length || 1, pct = x => (100 * x / total).toFixed(2) + "%";
   $("progSummary").innerHTML = `<b>${c.review}</b> of ${groups.length} groups learned (${Math.round(100 * c.review / total)}%) · `
       + `${c.learning + c.relearn} in progress · ${c.new} new · ${due} due now`;
@@ -3390,13 +3395,13 @@ function renderProgress() {
     + `<span class="seg learning" style="width:${pct(c.learning)}"></span><span class="seg relearn" style="width:${pct(c.relearn)}"></span>`;
   const tiles = $("progTiles");
   tiles.innerHTML = "";
-  for (const g of order) {
+  for (const g of examples.concat(order)) {
     const st = stats.get(g), t = document.createElement("button");
     t.type = "button";
     t.className = "tile " + st.status + (st.due ? " due" : "") + (st.s && st.s.carried && !st.s.reps && !st.s.lapses ? " carried" : "")
-      + (app.state.suspended[g.sig] ? " suspended" : "") + (membersInRange(g).length ? "" : " out");
+      + (app.state.suspended[g.sig] ? " suspended" : "") + (membersInRange(g).length ? "" : " out") + (g.example ? " ex" : "");
     t.style.background = tileColor(st);
-    t.title = `Group ${g.num + 1}: ${g.members.length} puzzles, ${st.status === "review" ? "learned" : st.status}`
+    t.title = `${groupName(g)}: ${g.members.length} puzzles, ${st.status === "review" ? "learned" : st.status}`
       + (membersInRange(g).length ? "" : mainLineOnly() ? " (none in your rating range on the main line)" : " (none in your rating range)");
     t.dataset.num = g.num;
     t.addEventListener("click", () => showGroupDetail(g));
@@ -3411,7 +3416,7 @@ function showGroupDetail(g) {
   const st = groupStats(g), s = st.s;
   const state = { new: "New: drill it to learn it", learning: `Learning (${s ? s.step : 0} of ${Math.max(1, Math.min(sched.P().learnN, g.members.length))} solved)`,
                   relearn: "Relearning after a miss", review: `Learned: reviewed every ${s ? s.interval : 1} day${s && s.interval === 1 ? "" : "s"}` }[st.status];
-  const parts = [`<h3>Group ${g.num + 1}</h3>`, `<p>${state}${s && st.status !== "new" ? ` · next ${whenText(s.due)}` : ""}</p>`,
+  const parts = [`<h3>${groupName(g)}</h3>`, `<p>${state}${s && st.status !== "new" ? ` · next ${whenText(s.due)}` : ""}</p>`,
     `<p>${g.members.length} ${wholeMode() ? "cruxes" : "puzzles"}, ${st.seenPuzzles} of them seen · ${st.n ? `solved ${st.ok} of ${st.n} tries` : "not tried yet"}</p>`];
   if (s && s.carried) parts.push(`<p class="hint">Its puzzles were in other groups before: their progress carried over.</p>`);
   const susp = !!app.state.suspended[g.sig];
@@ -3427,7 +3432,7 @@ function showGroupDetail(g) {
     store.save(app.state); updateCounts(); renderProgress();
   });
   $("btnResetGroup").addEventListener("click", () => {
-    if (!confirm(`Forget your progress on group ${g.num + 1}? It starts again as a new group.`)) return;
+    if (!confirm(`Forget your progress on ${groupName(g, true)}? It starts again as a new group.`)) return;
     delete app.state.groups[g.sig];
     for (const id of g.members) { delete app.state.cruxes[id]; delete app.state.seen[id]; }
     store.save(app.state); updateCounts(); renderProgress();
@@ -4223,7 +4228,7 @@ const demo = {
     for (const [id, gk, pf, lm, u, m, th] of TOUR_CRUXES) {
       const p = parseFen(pf), fen = toFen(makeMove(p, moveFromUci(p, lm)));
       const c = { id, pz: "", r, th, s: "w", fen, pf, lm, ctx: "", example: true, t: { u, p: u.length - 1 }, m: [{ u: m }] };
-      if (!groups.has(gk)) groups.set(gk, { sig: id, members: [], primers: [id], num: n0 + groups.size, example: true });
+      if (!groups.has(gk)) groups.set(gk, { sig: id, members: [], primers: [id], num: n0 + groups.size, example: groups.size + 1 });
       groups.get(gk).members.push(id);
       app.byId.set(id, c); app.ratingOf.set(id, r);
     }
@@ -4417,14 +4422,14 @@ const tour = {
      Board steps keep the card on the empty lower part of the board; each ends with your turn to try it. */
   steps: [
     { title: "Welcome to Crux Drills", next: "Show me",
-      text: () => "Practise only what matters. Most moves in a puzzle are easy, and many puzzles repeat the same ideas. "
-        + "Crux Drills takes just the <b>cruxes</b> of lichess puzzles, the moves players most often get wrong, groups them by idea, "
-        + "and drills each idea until you find it every time. No time spent on easy moves or ideas you already know. "
-        + "Whole puzzles come after, built only from ideas you've learned."
-        + "<br><br>A quick tour on an example. Nothing in it is saved to your progress.",
+      text: () => "Practise only what matters. Many moves in a puzzle are easy, and many puzzles repeat the same ideas. "
+        + "Crux Drills takes just the <b>cruxes</b> of lichess puzzles - the moves players at the puzzle's rating tend to get wrong - "
+        + "and groups them by idea. It drills each idea until you've learned it, then brings it back for review. "
+        + "Whole lichess puzzles come later, once you've learned all of their ideas."
+        + "<br><br>A quick tour, on made-up examples. Nothing in it is saved to your progress.",
       enter: async t => { await demo.ready; if (t === tour.tok) { demo.fresh(); await demo.begin(demo.pick.c, t); } } },
     { target: ".main", board: true, title: "A wrong move", interactive: () => demo.explore, allow: "#lines .mv, #btnBack, #btnFwd, .boardwrap",
-      text: () => `White to move and mate. Almost everyone promotes to a queen here: <b>${demo.sanOf(demo.pick.c, demo.pick.tm.u)[0]}</b>. Watch.`,
+      text: () => `White to move and mate. Many players promote to a queen here: <b>${demo.sanOf(demo.pick.c, demo.pick.tm.u)[0]}</b>. Watch.`,
       enter: async t => {
         const p = demo.pick, c = p.c, a = demo.sanOf(c, c.t.u).map(x => x.replace(/^…/, ""));
         demo.fresh(); await demo.begin(c, t);
@@ -4435,7 +4440,7 @@ const tour = {
         if (t !== tour.tok || !app.cur) return;
         if (app.cur.m0) viewAt("m0", app.cur.m0.length - 1);
         await demo.wait(900); if (t !== tour.tok) return;
-        demo.say("Stalemate: Black has no legal move, so it's a draw. After a wrong move, the <b>tempting</b> line shows what went wrong.");
+        demo.say("Stalemate: Black has no legal move, so it's a draw. After a wrong move, the <b>tempting</b> line, under the solution, shows what goes wrong.");
         await demo.wait(1000); if (t !== tour.tok) return;
         const line = document.querySelector("#lines .lineblock.tempt.played") || document.querySelector("#lines .lineblock.tempt");
         if (!(line && await demo.tap(line.querySelector('.mv[data-i="1"]'), t))) return;
@@ -4445,10 +4450,10 @@ const tour = {
         if (!(await demo.tap(document.querySelector('#lines .mv[data-line="t"][data-i="1"]'), t))) return;
         for (const k of [2, 3]) { await demo.wait(1000); if (t !== tour.tok) return; if (!(await demo.tap($("btnFwd"), t, 600))) return; }
         await demo.wait(900); if (t !== tour.tok) return;
-        demo.yours("<b>Your turn:</b> select any move in a line, or use ‹ ›, to see it on the board.");
+        demo.yours(`<b>Your turn:</b> select any move in a line, or use the ‹ › buttons${tk("← →")}, to see it on the board.`);
       } },
     { target: ".main", board: true, title: "Drill the group", interactive: () => demo.explore, allow: "#lines .mv, #btnBack, #btnFwd, .boardwrap",
-      text: () => `Cruxes that share an idea form a <b>group</b>. <b>Drill group</b>${tk("G")} gives you them one after another, until you find the idea every time.`,
+      text: () => `Cruxes that share an idea form a <b>group</b>. <b>Drill group</b>${tk("G")} gives you its cruxes one after another, so you practise the idea in different positions.`,
       enter: async t => {
         await demo.missed(t); if (t !== tour.tok) return;
         await demo.wait(900);
@@ -4461,10 +4466,11 @@ const tour = {
           if (id === "Ex3#0") stopTimers();             // the last one stays on the board, solved
           await demo.wait(1000); if (t !== tour.tok) return;
         }
-        demo.yours("<b>Your turn:</b> step through this one's lines with ‹ ›, or select a move.");
+        demo.yours(`<b>Your turn:</b> step through this one's lines with the ‹ › buttons${tk("← →")}, or select a move.`);
       } },
     { target: ".main", board: true, title: "Back to the main drill", interactive: () => demo.explore, allow: ".boardwrap, #lines .mv, #btnBack, #btnFwd, #btnShow",
-      text: () => `<b>← Main drill</b>${tk("G")} takes you back to your regular practice: new groups, and learned ones when they're due.`,
+      text: () => `<b>← Main drill</b>${tk("G")} takes you back to your regular practice: due reviews, then new groups. `
+        + `<b>Puzzles</b>${tk("M")}, beside Drill, has whole lichess puzzles once you've learned all their groups.`,
       enter: async t => {
         if (!app.focus) { demo.fresh(); demo.closeDialogs(); startFocus(demo.pick.g, true); await demo.live(t); await demo.wait(500); }
         if (t !== tour.tok) return;
@@ -4477,18 +4483,18 @@ const tour = {
         if (t !== tour.tok || !app.cur) return;
         const c = app.cur.c, s = demo.sanOf(c, c.t.u), q = demo.sanOf(c, c.m[0].u)[0];
         demo.say((app.cur.ok ? `<b>Right:</b> ${s.join(" ")}.` : `The answer: <b>${s.join(" ")}</b>.`)
-          + ` Taking with the queen, ${q}, is stalemate. Use ‹ › to step through it.`);
+          + ` Taking with the queen, ${q}, is stalemate. Use the ‹ › buttons${tk("← →")} to step through it.`);
       } },
     { target: "#dlgProgress", title: "Progress", interactive: true,
-      text: () => `<b>Progress</b>${tk("P")}: every group is a tile. Grey is new, amber is being learned, green is learned (darker: known longer). `
-        + `Scroll through them, and select one to see its cruxes. Once you've learned all the groups in a lichess puzzle, the whole puzzle appears under <b>Puzzles</b>${tk("M")}.`,
+      text: () => `<b>Progress</b>${tk("P")}: a tile for each group. Grey is new, amber learning, red relearning, green learned (darker: longer between reviews). `
+        + "The two outlined tiles are this tour's made-up groups. Select a tile to see that group.",
       enter: () => { demo.cursor(false); demo.open("dlgProgress"); } },
     { target: "#dlgHistory", title: "History", interactive: true,
-      text: () => `<b>History</b>${tk("H")} lists every crux and puzzle you do, where you went wrong, and buttons to look at it again, redo it, or drill its group.`
+      text: () => `<b>History</b>${tk("H")} lists the cruxes and puzzles you've done, where you went wrong, and buttons to look at it again, redo it, or drill its group.`
         + (demo.keepHist ? " Here it shows the tour's moves; they're cleared when the tour ends." : ""),
       enter: () => { demo.cursor(false); demo.open("dlgHistory"); } },
     { target: ".main", board: true, title: "Works offline", when: () => store.hosted,
-      text: () => "The puzzles are saved on this device, so the app works without an internet connection: on a plane, in the mountains, anywhere.",
+      text: () => "The app saves the puzzles on this device (a note says when they're all saved). After that it works without an internet connection: on a plane, in the mountains, anywhere.",
       enter: () => { demo.focusEl = null; demo.closeDialogs(); demo.cursor(false); } },
     { target: "#dlgSettings", title: "Settings", interactive: true,
       text: () => `<b>Settings</b>${tk("S")}: `
@@ -4514,7 +4520,7 @@ const tour = {
         + "<b>Help</b> has the tour and how it all works; and <b>Settings</b> starts with your level." },
     { id: "reviews-unlimited", target: "#btnSettings", title: "Every review, on time",
       text: () => "Learned groups now come back whenever they're due, with no daily limit, and before new groups, "
-        + "so what you've learned sticks. To cap them again, turn off <b>No limit on reviews</b> in <b>Settings</b>." }
+        + "so none are left waiting. To cap them again, turn off <b>No limit on reviews</b> in <b>Settings</b>." }
   ],
   applies(s) { return !s.when || s.when(); },
   /* What's been shown is kept with the progress (state.news: "tour" and each update's id), so it
@@ -4683,14 +4689,20 @@ const tour = {
       if (f && side && side.contains(demo.focusEl) && f.bottom > at[1] - 8) side.scrollTop += f.bottom - at[1] + 16;
     });
   },
-  /* While the tour is open, the page's own shortcuts are off. Enter and Space press the focused button. */
+  /* While the tour is open, the page's own shortcuts are off, except ← → on the board's steps once it's your turn:
+     they step through the lines there, as they do outside the tour. Enter goes on to the next step (Back and Skip,
+     when focused, take it themselves); Space presses the focused button. */
   key(ev) {
     if (!this.open) return false;
-    const k = ev.key;
+    const k = ev.key, f = document.activeElement;
     if (k === "Escape") { ev.preventDefault(); this.close(true); }
-    else if (k === "ArrowRight") { ev.preventDefault(); $("tourNext").click(); }
-    else if (k === "ArrowLeft") { ev.preventDefault(); if (this.i > 0) this.show(this.i - 1); }
-    else if (k !== "Tab" && k !== "Enter" && k !== " ") ev.preventDefault();
+    else if (k === "Enter") { if (!(f && (f.id === "tourBack" || f.id === "tourSkip"))) { ev.preventDefault(); $("tourNext").click(); } }
+    else if (k === "ArrowRight" || k === "ArrowLeft") {
+      ev.preventDefault();
+      const st = this.list[this.i];
+      if (demo.on && demo.explore && st && st.board) step(k === "ArrowRight" ? 1 : -1);
+    }
+    else if (k !== "Tab" && k !== " ") ev.preventDefault();
     return true;
   }
 };
@@ -4745,7 +4757,7 @@ const flags = {
                 level: (lv && lv.r) || "", deck: deckLoad.published || "", app: (v && v.app && v.app.commit) || "" };
     d.queue.push(r); this.save(d);
     renderFocus();
-    showNotice(`<b>Group ${g.num + 1} flagged.</b> Thanks: it'll be looked at. <a href="#" id="lnkUnflag">Undo</a>`, this.UNDO_MS);
+    showNotice(`<b>${groupName(g)} flagged.</b> Thanks: it'll be looked at. <a href="#" id="lnkUnflag">Undo</a>`, this.UNDO_MS);
     $("lnkUnflag").addEventListener("click", ev => { ev.preventDefault(); this.undo(r.id); });
     this.later(this.UNDO_MS + 50);
   },
