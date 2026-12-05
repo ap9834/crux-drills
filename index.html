@@ -15,11 +15,11 @@ try {
 <style>
 html.firstrun, html.firstrun body { background: #000; }
 html.firstrun body > :not(#dlgLevel):not(#tour) { visibility: hidden; }
-html.reveal body > :not(#tour):not(dialog) { animation: pagein .6s ease both; }
+html.reveal body > :not(#tour):not(dialog):not(.tour-cursor):not(.tour-ring) { animation: pagein .6s ease both; }   /* (the pointer and its ring: hidden till used) */
 @keyframes pagein { from { opacity: 0; } to { opacity: 1; } }
 </style>
 <title>Crux Drills</title>
-<script>window.CRUX_VERSION = {"commit": "6e9979d", "subject": "removed lofty statements in guided tour", "at": 1796428675, "changed": false};</script>
+<script>window.CRUX_VERSION = {"commit": "d9fe515", "subject": "fixed pointer flash", "at": 1796431241, "changed": false};</script>
 <script>window.CRUX_DECK_URL = "deck/index.json";</script>
 <script>window.CRUX_ENGINE = "engine/stockfish-19-lite-single.js";</script>
 <script>window.CRUX_FLAGS = "https://script.google.com/macros/s/AKfycby69_MJSwBs9jFqUpzoIxy5xLRyON5SGxIhfqYJm7Z7YmuBjNGBbb_KfWcZSLtvZ2e-bg/exec";</script>

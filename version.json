@@ -1,14 +1,14 @@
 {
  "app": {
-  "commit": "6e9979d",
-  "subject": "removed lofty statements in guided tour",
-  "at": 1796428675,
+  "commit": "d9fe515",
+  "subject": "fixed pointer flash",
+  "at": 1796431241,
   "changed": false
  },
  "scripts": {
-  "commit": "6e9979d",
-  "subject": "removed lofty statements in guided tour",
-  "at": 1796428675
+  "commit": "d9fe515",
+  "subject": "fixed pointer flash",
+  "at": 1796431241
  },
- "published": 1796429426
+ "published": 1796431574
 }
